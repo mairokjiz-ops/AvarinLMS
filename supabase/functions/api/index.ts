@@ -3198,6 +3198,15 @@ async function Expense_get(user, p) {
   };
 }
 
+// Base64 images stored inline in receipt_url bloat the row to many MB and
+// cause "canceling statement due to statement timeout". Images must go to R2 first.
+function _wf_assertNoBase64Receipt_(receiptUrl) {
+  if (typeof receiptUrl === 'undefined' || receiptUrl === null) return;
+  if (String(receiptUrl).indexOf('data:') >= 0) {
+    throw new Error('อัปโหลดรูปหลักฐานไม่สำเร็จ กรุณาลองแนบรูปใหม่อีกครั้ง');
+  }
+}
+
 async function _wf_expenseNo_() {
   return _nextDocNo_(SHEETS.EXPENSES, 'expense_no', _docPrefix_('EX'));
 }
@@ -3212,6 +3221,8 @@ async function Expense_create(user, p) {
   var date = cfg_dateOnly_(data.expense_date);
   if (!date) throw new Error('วันที่ไม่ถูกต้อง');
   
+  _wf_assertNoBase64Receipt_(data.receipt_url);
+
   var status = data.draft ? STATUS.DRAFT : STATUS.PENDING;
   var expenseNo = await _wf_expenseNo_();
   
@@ -3251,6 +3262,8 @@ async function Expense_update(user, p) {
   if (String(ex.created_by) !== String(user.id) && !hasCap_(user.role, 'expense.manage')) throw new Error('คุณไม่มีสิทธิ์แก้ไข');
   if (ex.status !== STATUS.DRAFT && ex.status !== STATUS.PENDING && !hasCap_(user.role, 'expense.manage')) throw new Error('รายการนี้แก้ไขไม่ได้');
   
+  _wf_assertNoBase64Receipt_(data.receipt_url);
+
   var patch = {};
   ['description', 'expense_type', 'receipt_url', 'bank_account'].forEach(function (k) {
     if (typeof data[k] !== 'undefined') patch[k] = String(data[k] || '').trim();
@@ -3437,33 +3450,46 @@ function formatThDate(isoString) {
   }
 }
 
-async function _sendEmail_(to, subject, html) {
-  var settings = GLOBAL_SETTINGS || {};
-  var fromAlias = settings.email_from_alias || '';
-  var url = SUPABASE_URL + '/functions/v1/send-email';
-  var opts = {
-    method: 'POST',
-    headers: {
-      'apikey': SUPABASE_KEY,
-      'Authorization': 'Bearer ' + SUPABASE_KEY,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      to: to,
-      subject: subject,
-      html: html,
-      from_alias: fromAlias
-    })
-  };
+function _sendEmail_(to, subject, html) {
+  var task = (async function () {
+    var settings = GLOBAL_SETTINGS || {};
+    var fromAlias = settings.email_from_alias || '';
+    var url = SUPABASE_URL + '/functions/v1/send-email';
+    var opts = {
+      method: 'POST',
+      headers: {
+        'apikey': SUPABASE_KEY,
+        'Authorization': 'Bearer ' + SUPABASE_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        to: to,
+        subject: subject,
+        html: html,
+        from_alias: fromAlias
+      })
+    };
+    try {
+      var r = await fetch(url, opts);
+      var res = await r.json().catch(function(){ return {}; });
+      if (!r.ok) {
+        console.error('Email send error:', res.error || 'Unknown error');
+      } else {
+        console.log('Email sent successfully to:', to);
+      }
+    } catch (e) {
+      console.error('Failed to send email:', e);
+    }
+  })();
+
   try {
-    var r = await fetch(url, opts);
-    var res = await r.json().catch(function(){ return {}; });
-    if (!r.ok) {
-      console.error('Email send error:', res.error || 'Unknown error');
+    if (typeof EdgeRuntime !== 'undefined' && EdgeRuntime && typeof EdgeRuntime.waitUntil === 'function') {
+      EdgeRuntime.waitUntil(task);
     }
   } catch (e) {
-    console.error('Failed to send email:', e);
+    // Ignore EdgeRuntime lookup error if not present
   }
+  return task;
 }
 
 function Notify_onNewRegistration_(newU) {

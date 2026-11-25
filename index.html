@@ -12323,6 +12323,7 @@ async function api(req) {
       if (!container) return;
       container.innerHTML = '';
       chosenReceipts.forEach(function (url, index) {
+        if (!url) return; // slot still being processed
         var wrapper = document.createElement('div');
         wrapper.style.position = 'relative';
         wrapper.style.width = '80px';
@@ -12376,6 +12377,7 @@ async function api(req) {
         delBtn.addEventListener('click', function (e) {
           e.stopPropagation();
           e.preventDefault();
+          if (uploadsInProgress > 0) { toast('กรุณารอให้อัปโหลดรูปเสร็จก่อน', 'warning'); return; }
           chosenReceipts.splice(index, 1);
           updateReceiptsPreview();
           var fi = document.getElementById('fe-file');
@@ -12561,51 +12563,134 @@ async function api(req) {
           return;
         }
 
-        var loadedCount = 0;
         if (note) note.innerHTML = '<span style="color:#3b82f6"><span class="spinner-border spinner-border-sm" role="status" aria-hidden="true" style="width:12px;height:12px;margin-right:4px;"></span> กำลังประมวลผลรูปภาพ...</span>';
 
+        var failedCount = 0;
         for (var i = 0; i < toAdd; i++) {
           (function (file) {
-            var reader = new FileReader();
-            reader.onload = function (e) {
-              var rawBase64 = e.target.result;
-              var idx = chosenReceipts.length;
-              chosenReceipts.push(rawBase64);
+            // Reserve the slot synchronously so concurrent loads keep their own index
+            var idx = chosenReceipts.length;
+            chosenReceipts.push('');
+            uploadsInProgress++;
+            expCompressImage(file).then(function (dataUrl) {
+              chosenReceipts[idx] = dataUrl;
               updateReceiptsPreview();
-
-              uploadsInProgress++;
               if (note) note.innerHTML = '<span style="color:#3b82f6"><span class="spinner-border spinner-border-sm" role="status" aria-hidden="true" style="width:12px;height:12px;margin-right:4px;"></span> กำลังส่งไฟล์เข้าเซิร์ฟเวอร์ R2...</span>';
-
-              call('r2.upload', { filename: file.name || 'receipt.jpg', contentType: file.type || 'image/jpeg', base64: rawBase64 })
-                .then(function (r2Data) {
-                  uploadsInProgress--;
-                  if (r2Data && r2Data.publicUrl && r2Data.publicUrl.indexOf('http') === 0) {
-                    chosenReceipts[idx] = r2Data.publicUrl;
-                    console.log('Receipt successfully set to R2 URL:', r2Data.publicUrl);
-                    updateReceiptsPreview();
-                  }
-                  if (uploadsInProgress === 0 && note) {
-                    note.innerHTML = '<span style="color:#10b981"><i class="bi bi-check-circle-fill"></i> อัปโหลดรูปภาพเข้า Cloudflare R2 สำเร็จ (' + chosenReceipts.length + '/4 รูป)</span>';
-                  }
-                }).catch(function (err) {
-                  uploadsInProgress--;
-                  console.warn('R2 upload failed, keeping base64 fallback:', err);
-                  if (uploadsInProgress === 0 && note) {
-                    note.innerHTML = '<span style="color:#10b981"><i class="bi bi-check-circle-fill"></i> แนบรูปภาพสำเร็จ (' + chosenReceipts.length + '/4 รูป)</span>';
-                  }
-                });
-            };
-            reader.readAsDataURL(file);
+              return expUploadReceipt(dataUrl, file.name).then(function (publicUrl) {
+                chosenReceipts[idx] = publicUrl;
+                updateReceiptsPreview();
+              });
+            }).catch(function (err) {
+              failedCount++;
+              console.warn('Receipt upload failed (will retry on submit):', err);
+            }).then(function () {
+              uploadsInProgress--;
+              if (uploadsInProgress === 0) {
+                // Drop slots whose image could not even be read
+                chosenReceipts = chosenReceipts.filter(function (u) { return !!u; });
+                updateReceiptsPreview();
+                if (note) {
+                  note.innerHTML = failedCount > 0
+                    ? '<span style="color:#f59e0b"><i class="bi bi-exclamation-triangle-fill"></i> อัปโหลดบางรูปไม่สำเร็จ ระบบจะลองใหม่ตอนกดส่ง (' + chosenReceipts.length + '/4 รูป)</span>'
+                    : '<span style="color:#10b981"><i class="bi bi-check-circle-fill"></i> อัปโหลดรูปภาพสำเร็จ (' + chosenReceipts.length + '/4 รูป)</span>';
+                }
+              }
+            });
           })(files[i]);
         }
+        fi.value = '';
+      });
+    }
+
+    // Full-size phone photos (5-10MB each) were timing out the 20s request limit.
+    // Small files (e.g. bank-slip screenshots) are uploaded untouched — no quality loss.
+    // Large camera photos are scaled to max 2560px (≈ A4 @ 300dpi short edge is 2480px)
+    // and re-encoded as high-quality JPEG (0.92), so printed receipts stay sharp.
+    var EXP_KEEP_ORIGINAL_BYTES = 1.5 * 1024 * 1024;
+    var EXP_MAX_DIMENSION = 2560;
+    function expCompressImage(file) {
+      return new Promise(function (resolve, reject) {
+        var reader = new FileReader();
+        reader.onerror = function () { reject(new Error('อ่านไฟล์รูปไม่สำเร็จ')); };
+        reader.onload = function (e) {
+          var src = e.target.result;
+          if (file.size && file.size <= EXP_KEEP_ORIGINAL_BYTES) return resolve(src);
+          var img = new Image();
+          img.onerror = function () { resolve(src); };
+          img.onload = function () {
+            try {
+              var max = EXP_MAX_DIMENSION;
+              var w = img.width, h = img.height;
+              if (w > max || h > max) {
+                if (w >= h) { h = Math.round(h * max / w); w = max; }
+                else { w = Math.round(w * max / h); h = max; }
+              }
+              var canvas = document.createElement('canvas');
+              canvas.width = w; canvas.height = h;
+              var ctx = canvas.getContext('2d');
+              ctx.fillStyle = '#fff';
+              ctx.fillRect(0, 0, w, h);
+              ctx.drawImage(img, 0, 0, w, h);
+              var out = canvas.toDataURL('image/jpeg', 0.92);
+              // Never return something bigger than the original
+              resolve(out.length < src.length ? out : src);
+            } catch (err) {
+              resolve(src);
+            }
+          };
+          img.src = src;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function expUploadReceipt(dataUrl, filename, attempt) {
+      attempt = attempt || 1;
+      var mime = (dataUrl.match(/^data:([^;]+);/) || [])[1] || 'image/jpeg';
+      var ext = (mime.split('/')[1] || 'jpg').replace('jpeg', 'jpg');
+      var name = String(filename || 'receipt').replace(/\.[^.]+$/, '') + '.' + ext;
+      return call('r2.upload', { filename: name, contentType: mime, base64: dataUrl })
+        .then(function (r2Data) {
+          if (r2Data && r2Data.publicUrl && r2Data.publicUrl.indexOf('http') === 0) return r2Data.publicUrl;
+          throw new Error('R2 ไม่ส่ง URL กลับมา');
+        })
+        .catch(function (err) {
+          if (attempt < 3) return expUploadReceipt(dataUrl, filename, attempt + 1);
+          throw err;
+        });
+    }
+
+    // Make sure no base64 image is ever sent to the DB (it causes statement timeouts)
+    function ensureReceiptsUploaded() {
+      var pending = [];
+      chosenReceipts.forEach(function (u, idx) {
+        if (typeof u === 'string' && u.indexOf('data:') === 0) pending.push(idx);
+      });
+      if (!pending.length) return Promise.resolve();
+      return pending.reduce(function (p, idx) {
+        return p.then(function () {
+          return expUploadReceipt(chosenReceipts[idx], 'receipt_' + idx).then(function (url) {
+            chosenReceipts[idx] = url;
+          });
+        });
+      }, Promise.resolve()).then(function () {
+        updateReceiptsPreview();
+      }).catch(function () {
+        throw new Error('อัปโหลดรูปหลักฐานไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วกดส่งอีกครั้ง');
       });
     }
 
 
     function collectExpensePayload(preset) {
       if (uploadsInProgress > 0) {
-        return Promise.reject(new Error('ระบบกำลังอัปโหลดรูปภาพหลักฐานความละเอียดสูง กรุณารอซักครู่...'));
+        return Promise.reject(new Error('ระบบกำลังอัปโหลดรูปภาพหลักฐาน กรุณารอซักครู่...'));
       }
+      return ensureReceiptsUploaded().then(function () {
+        return buildExpensePayload(preset);
+      });
+    }
+
+    function buildExpensePayload(preset) {
       preset = preset || {};
       var comp = document.getElementById('fe-company') ? document.getElementById('fe-company').value.trim() : '';
       var missionId = document.getElementById('fe-mission') ? document.getElementById('fe-mission').value : '';
@@ -13102,27 +13187,25 @@ async function api(req) {
         bindExpenseFileNote(evidenceNote);
         bindExpenseItems();
         bindExpenseBank();
-        $('#exp-submit').addEventListener('click', function () {
+        var expSubmitting = false;
+        function submitExpensePage(isDraft) {
+          if (expSubmitting) return;
+          expSubmitting = true;
+          var hasPendingImgs = chosenReceipts.some(function (u) { return typeof u === 'string' && u.indexOf('data:') === 0; });
+          if (hasPendingImgs) Spinner.show('กำลังอัปโหลดรูปหลักฐาน...');
           collectExpensePayload({}).then(function (payload) {
-            Spinner.show('กำลังบันทึกใบเบิก...');
-            call('expense.create', payload).then(function() {
+            if (isDraft) payload.draft = true;
+            Spinner.show(isDraft ? 'กำลังบันทึก...' : 'กำลังบันทึกใบเบิก...');
+            return call('expense.create', payload).then(function() {
               Spinner.hide();
-              toast('บันทึกใบเบิกเรียบร้อย', 'success');
+              toast(isDraft ? 'บันทึกร่างเรียบร้อย' : 'บันทึกใบเบิกเรียบร้อย', 'success');
               location.hash = '#/expenses';
             }).catch(function(err) { Spinner.hide(); alertError('ผิดพลาด', err.message); });
-          }).catch(function (err) { alertError('ตรวจสอบข้อมูล', err.message); });
-        });
-        $('#exp-draft').addEventListener('click', function () {
-          collectExpensePayload({}).then(function (payload) {
-            payload.draft = true;
-            Spinner.show('กำลังบันทึก...');
-            call('expense.create', payload).then(function() {
-              Spinner.hide();
-              toast('บันทึกร่างเรียบร้อย', 'success');
-              location.hash = '#/expenses';
-            }).catch(function(err) { Spinner.hide(); alertError('ผิดพลาด', err.message); });
-          }).catch(function (err) { alertError('ตรวจสอบข้อมูล', err.message); });
-        });
+          }).catch(function (err) { Spinner.hide(); alertError('ตรวจสอบข้อมูล', err.message); })
+            .then(function () { expSubmitting = false; });
+        }
+        $('#exp-submit').addEventListener('click', function () { submitExpensePage(false); });
+        $('#exp-draft').addEventListener('click', function () { submitExpensePage(true); });
       }).catch(function (e) {
         Spinner.hide();
         alertError('ผิดพลาด', e.message);
@@ -13233,6 +13316,58 @@ async function api(req) {
     });
   };
   
+  // Runs INSIDE the print window (injected via toString()). Chooses how to arrange
+  // 1-4 evidence images so they fill the space left on the single A4 page, picking
+  // the row/column split whose smallest image ends up largest (tall receipts tend to
+  // go side by side, wide photos tend to stack).
+  function expLayoutEvidence() {
+    var grid = document.getElementById('evidence-grid');
+    if (!grid) return;
+    var boxes = [].slice.call(grid.querySelectorAll('.evidence-img-box'));
+    var n = boxes.length;
+    if (!n) return;
+    var MM = 96 / 25.4;
+    var GAP = 6, PAD = 6; // gap between boxes, border+padding inside a box
+    var pageH = 287 * MM; // A4 297mm minus 5mm top/bottom margins
+    var top = grid.getBoundingClientRect().top + (window.pageYOffset || 0);
+    var W = grid.clientWidth;
+    var H = pageH - (top % pageH) - 14; // safety for print rounding
+    if (H < 70 * MM) H = 130 * MM; // header is too long: let evidence take a decent size on the next page
+    var ratios = boxes.map(function (b) {
+      var im = b.querySelector('img');
+      return (im && im.naturalWidth && im.naturalHeight) ? im.naturalWidth / im.naturalHeight : 0.75;
+    });
+    var best = null;
+    for (var cols = 1; cols <= n; cols++) {
+      var rows = [];
+      for (var i = 0; i < n; i += cols) rows.push(Math.min(cols, n - i));
+      var rowH = (H - GAP * (rows.length - 1)) / rows.length;
+      var minA = Infinity, sumA = 0, idx = 0;
+      rows.forEach(function (k) {
+        var cw = (W - GAP * (k - 1)) / k - PAD, ch = rowH - PAD;
+        for (var j = 0; j < k; j++, idx++) {
+          var r = ratios[idx];
+          var w = Math.min(cw, ch * r), h = w / r, a = w * h;
+          if (a < minA) minA = a;
+          sumA += a;
+        }
+      });
+      if (!best || minA > best.minA * 1.02 || (minA >= best.minA * 0.98 && sumA > best.sumA)) {
+        best = { rows: rows, rowH: rowH, minA: minA, sumA: sumA };
+      }
+    }
+    var k = 0;
+    grid.innerHTML = '';
+    best.rows.forEach(function (count) {
+      var row = document.createElement('div');
+      row.className = 'ev-row';
+      row.style.height = Math.floor(best.rowH) + 'px';
+      for (var j = 0; j < count; j++) row.appendChild(boxes[k++]);
+      grid.appendChild(row);
+    });
+    grid.classList.add('ev-ready');
+  }
+
   function renderExpenseDetail(d) {
     var ex = d.expense;
     var req = ex.requester || {};
@@ -13691,33 +13826,16 @@ async function api(req) {
           }
         }
         
+        // Evidence images: rendered into one container; the print window's
+        // __layoutEvidence() then picks the grid (1 row / 2x2 / 1x4 ...) that makes the
+        // smallest image as large as possible while keeping everything on ONE A4 page.
         var slipImg = '';
         if (receipts.length > 0) {
-          slipImg += '<div class="evidence-wrap" style="margin-top:6px;page-break-inside:avoid;break-inside:avoid;">';
-          if (receipts.length === 1) {
-            slipImg += '<div class="evidence-grid" style="width:100%;">'
-              + '<div class="evidence-img-box" style="width:100%;height:520px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:4px;"><img src="' + esc(receipts[0]) + '" class="evidence-img" style="max-width:100%;max-height:510px;width:auto;height:auto;object-fit:contain;display:block;"></div>'
-              + '</div>';
-          } else if (receipts.length === 2) {
-            slipImg += '<div class="evidence-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;">'
-              + '<div class="evidence-img-box" style="width:100%;height:360px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:4px;"><img src="' + esc(receipts[0]) + '" class="evidence-img" style="max-width:100%;max-height:350px;width:auto;height:auto;object-fit:contain;display:block;"></div>'
-              + '<div class="evidence-img-box" style="width:100%;height:360px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:4px;"><img src="' + esc(receipts[1]) + '" class="evidence-img" style="max-width:100%;max-height:350px;width:auto;height:auto;object-fit:contain;display:block;"></div>'
-              + '</div>';
-          } else if (receipts.length === 3) {
-            slipImg += '<div class="evidence-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;">'
-              + '<div class="evidence-img-box" style="width:100%;height:270px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:4px;"><img src="' + esc(receipts[0]) + '" class="evidence-img" style="max-width:100%;max-height:262px;width:auto;height:auto;object-fit:contain;display:block;"></div>'
-              + '<div class="evidence-img-box" style="width:100%;height:270px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:4px;"><img src="' + esc(receipts[1]) + '" class="evidence-img" style="max-width:100%;max-height:262px;width:auto;height:auto;object-fit:contain;display:block;"></div>'
-              + '<div class="evidence-img-box" style="grid-column:1 / -1;width:100%;height:270px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:4px;"><img src="' + esc(receipts[2]) + '" class="evidence-img" style="max-width:100%;max-height:262px;width:auto;height:auto;object-fit:contain;display:block;"></div>'
-              + '</div>';
-          } else {
-            slipImg += '<div class="evidence-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;">'
-              + '<div class="evidence-img-box" style="width:100%;height:270px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:4px;"><img src="' + esc(receipts[0]) + '" class="evidence-img" style="max-width:100%;max-height:262px;width:auto;height:auto;object-fit:contain;display:block;"></div>'
-              + '<div class="evidence-img-box" style="width:100%;height:270px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:4px;"><img src="' + esc(receipts[1]) + '" class="evidence-img" style="max-width:100%;max-height:262px;width:auto;height:auto;object-fit:contain;display:block;"></div>'
-              + '<div class="evidence-img-box" style="width:100%;height:270px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:4px;"><img src="' + esc(receipts[2]) + '" class="evidence-img" style="max-width:100%;max-height:262px;width:auto;height:auto;object-fit:contain;display:block;"></div>'
-              + '<div class="evidence-img-box" style="width:100%;height:270px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:4px;"><img src="' + esc(receipts[3]) + '" class="evidence-img" style="max-width:100%;max-height:262px;width:auto;height:auto;object-fit:contain;display:block;"></div>'
-              + '</div>';
-          }
-          slipImg += '</div>';
+          slipImg += '<div class="evidence-wrap"><div id="evidence-grid" class="evidence-grid">';
+          receipts.slice(0, 4).forEach(function (url) {
+            slipImg += '<div class="evidence-img-box"><img src="' + esc(url) + '" class="evidence-img"></div>';
+          });
+          slipImg += '</div></div>';
         }
         
         var html = '<html><head><title>ใบเบิกเงินและขออนุมัติค่าใช้จ่าย</title><style>'
@@ -13725,6 +13843,7 @@ async function api(req) {
           + '@page{size:A4 portrait;margin:5mm 8mm;}'
           + '*{box-sizing:border-box;}'
           + 'html,body{font-family:"Sarabun",sans-serif;padding:0;margin:0;font-size:11px;color:#000;line-height:1.2;}'
+          + 'body{width:194mm;margin:0 auto;}'
           + '.header{text-align:center;font-weight:bold;font-size:15px;margin:4px 0 6px;text-transform:uppercase;letter-spacing:.3px;}'
           + '.company-title{font-size:13px;font-weight:bold;margin-bottom:2px;}'
           + 'table{width:100%;border-collapse:collapse;margin:4px 0 4px;}th,td{border:1px solid #000;padding:4px 6px;text-align:left;vertical-align:top;}th{text-align:center;background:#f8fafc;}'
@@ -13734,7 +13853,13 @@ async function api(req) {
           + '.dotted{border-bottom:1px dotted #000;display:inline-block;padding:0 6px;}'
           + '.evidence-title{font-weight:bold;font-size:11px;margin:4px 0 2px;}'
           + '.evidence-wrap{margin-top:2px;page-break-inside:avoid;break-inside:avoid;}'
-          + '.evidence-img-box{border:1px solid #cbd5e1;border-radius:4px;overflow:hidden;background:#f8fafc;display:flex;align-items:center;justify-content:center;page-break-inside:avoid;padding:2px;}'
+          + '.evidence-grid{display:flex;flex-direction:column;gap:6px;width:100%;}'
+          + '.evidence-grid:not(.ev-ready){display:grid;grid-template-columns:1fr 1fr;}'
+          + '.evidence-grid:not(.ev-ready) .evidence-img-box{height:260px;}'
+          + '.ev-row{display:flex;gap:6px;width:100%;}'
+          + '.ev-ready .evidence-img-box{border:none !important;padding:0;background:transparent;align-items:flex-start;}'
+          + '.ev-ready .evidence-img{border:1px solid #94a3b8;}'
+          + '.evidence-img-box{flex:1 1 0;min-width:0;height:100%;border:1px solid #cbd5e1;border-radius:4px;overflow:hidden;background:#fff;display:flex;align-items:center;justify-content:center;page-break-inside:avoid;padding:2px;}'
           + '.evidence-img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;display:block;margin:0 auto;}'
           + '@media print{'
           + '@page{size:A4 portrait;margin:5mm 8mm;}'
@@ -13820,6 +13945,7 @@ async function api(req) {
           + '  return r;'
           + '}'
           + 'document.getElementById("baht-text").innerText=tb(' + Number(ex.amount || 0) + ');'
+          + 'var __layoutEvidence=' + expLayoutEvidence.toString() + ';'
           + 'function triggerPrint(){'
           + '  var imgs=document.querySelectorAll(".evidence-img");'
           + '  var total=imgs.length;'
@@ -13827,7 +13953,7 @@ async function api(req) {
           + '  var loaded=0;'
           + '  function check(){'
           + '    loaded++;'
-          + '    if(loaded>=total){ window.print(); }'
+          + '    if(loaded>=total){ try{ __layoutEvidence(); }catch(e){} setTimeout(function(){ window.print(); },150); }'
           + '  }'
           + '  for(var i=0;i<total;i++){'
           + '    var img=imgs[i];'
