@@ -530,13 +530,11 @@ var ACTION_TABLES_MAP = {
   'app.bootstrap': ['Settings', 'Holidays'],
   'app.badge_counts': ['Settings'],
   'auth.login': ['Settings'],
-  'auth.line_login': ['Settings'],
   'auth.logout': [],
   'auth.verify': [],
   'auth.me': ['Settings'],
   'auth.change_password': ['Settings'],
   'auth.forgot_password': ['Settings'],
-  'auth.link_line': ['Settings', 'AuditLog'],
   'user.register': ['Settings', 'AuditLog'],
   'user.list': ['Users', 'Settings'],
   'user.get': ['Users'],
@@ -804,7 +802,8 @@ function Auth_publicUser_(u) {
     email: u.email, phone: u.phone, avatar: u.avatar,
     is_active: u.is_active,
     line_user_id: u.line_user_id,
-    line_connect_code: u.line_connect_code,
+    // line_connect_code is intentionally NOT exposed: whoever sends it to the LINE bot
+    // gets that account's LINE link. The owner gets it via line.get_connect_code.
     branch: u.branch,
     off_day: u.off_day,
     bank_accounts: u.bank_accounts || ''
@@ -873,62 +872,8 @@ async function Auth_login(payload) {
   };
 }
 
-async function Auth_lineLogin(p) {
-  var lineUserId = String(p && p.line_user_id || '').trim();
-  if (!lineUserId) throw new Error('กรุณาระบุ LINE User ID');
-
-  var u = DB_findOne(SHEETS.USERS, function (r) {
-    return String(r.line_user_id || '').trim() === lineUserId;
-  });
-  if (!u) {
-    var uRows = await sbFetch('GET', 'Users', 'line_user_id=eq.' + encodeURIComponent(lineUserId) + '&limit=1');
-    if (uRows && uRows.length > 0) {
-      u = uRows[0];
-      if (!DB_CACHE['Users']) DB_CACHE['Users'] = [];
-      DB_CACHE['Users'].push(u);
-    }
-  }
-  if (!u) throw new Error('ไม่พบบัญชีผู้ใช้ที่เชื่อมต่อกับ LINE นี้');
-  if (String(u.is_active || '').toLowerCase().trim() === 'pending') throw new Error('บัญชีของคุณรอการอนุมัติจากผู้ดูแลระบบหรือฝ่ายบุคคล');
-  if (!_yes_(u.is_active)) throw new Error('บัญชีนี้ถูกปิดการใช้งาน — โปรดติดต่อผู้ดูแลระบบ');
-
-  var hours = Number(_settingsRaw_('session_hours') || '8');
-  if (!hours || hours < 1) hours = 8;
-  var token = await cfg_token_();
-  var now = cfg_now_();
-  var expires = new Date(now.getTime() + hours * 3600 * 1000);
-  await DB_insert(SHEETS.SESSIONS, {
-    token: token,
-    user_id: u.id,
-    created_at: cfg_iso_(now),
-    expires_at: cfg_iso_(expires),
-    user_agent: 'LINE_LIFF'
-  });
-  await Audit_log_(u, 'auth.line_login', 'session', token.substring(0, 8), {});
-
-  return {
-    token: token,
-    user: Auth_publicUser_(u),
-    caps: Auth_getUserCaps_(u),
-    expires_at: cfg_iso_(expires)
-  };
-}
-
-async function Auth_linkLine(user, p) {
-  var lineUserId = String(p && p.line_user_id || '').trim();
-  if (!lineUserId) throw new Error('กรุณาระบุ LINE User ID');
-
-  var exists = DB_findOne(SHEETS.USERS, function (r) {
-    return String(r.line_user_id || '').trim() === lineUserId && r.id !== user.id;
-  });
-  if (exists) throw new Error('LINE ID นี้ถูกเชื่อมต่อกับบัญชีอื่นแล้ว');
-
-  await DB_update(SHEETS.USERS, user.id, {
-    line_user_id: lineUserId
-  });
-  await Audit_log_(user, 'auth.link_line', 'user', user.id, { line_user_id: lineUserId });
-  return { ok: true };
-}
+// auth.line_login / auth.link_line were removed: they trusted a client-supplied LINE
+// user id with no LINE token verification (only the retired LIFF app used them).
 
 async function Auth_logout(token) {
   if (!token) return { ok: true };
@@ -3188,7 +3133,7 @@ async function Expense_get(user, p) {
   if (scope === 'own' && String(ex.created_by) !== String(user.id)) throw new Error('คุณไม่มีสิทธิ์ดูรายการนี้');
   if (scope === 'department') {
     var owner = users[ex.created_by] || {};
-    if (String(owner.department || '') !== String(user.department || ''));
+    if (String(owner.department || '') !== String(user.department || '')) throw new Error('คุณไม่มีสิทธิ์ดูรายการนี้');
   }
   
   return {
@@ -3752,7 +3697,6 @@ async function api(req) {
 
     if (action === 'app.bootstrap')   return _ok(await Auth_bootstrap(token));
     if (action === 'auth.login')      return _ok(await Auth_login(p));
-    if (action === 'auth.line_login') return _ok(await Auth_lineLogin(p));
     if (action === 'auth.logout')     return _ok(await Auth_logout(token));
     if (action === 'user.register')   return _ok(await Users_register(p));
     if (action === 'auth.forgot_password') return _ok(await Auth_forgotPassword(p));
@@ -3826,7 +3770,6 @@ async function api(req) {
       case 'line.get_connect_code':   return _ok(await Users_getConnectCode(user));
       case 'line.disconnect':         return _ok(await Users_disconnectLine(user));
       case 'line.webhook_url':        return _ok(LINE_getWebhookUrl());
-      case 'auth.link_line':          return _ok(await Auth_linkLine(user, p));
 
       case 'holiday.list':            return _ok(Holidays_list(user, p));
       case 'holiday.upsert':          return _ok(await Holidays_upsert(user, p));
@@ -4570,15 +4513,26 @@ async function SpecialCommission_salesRecord(user, p) {
   return { success: true, item: inserted };
 }
 
+// Same rule as special-commission product management (admin / HR / setting.manage)
+function OfficerMapping_requireManage_(user) {
+  if (user.role !== 'admin' && user.role !== 'approver' && !hasCap_(user.role, 'setting.manage')) {
+    throw new Error('เฉพาะ Admin และ HR ที่มีสิทธิ์จัดการการจับคู่พนักงาน');
+  }
+}
+
 async function OfficerMapping_list(user, p) {
   var list = DB_readAll(SHEETS.OFFICER_MAPPINGS || 'OfficerMappings');
+  // Only the fields the mapping UI needs — never password_hash/salt/LINE ids.
   var dbUsers = DB_readAll(SHEETS.USERS).filter(function (u) {
     return String(u.is_active).toLowerCase() === 'yes';
+  }).map(function (u) {
+    return { id: u.id, username: u.username, full_name: u.full_name, branch: u.branch, position: u.position, department: u.department };
   });
-  return { items: list || [], users: dbUsers || [] };
+  return { items: list || [], users: dbUsers };
 }
 
 async function OfficerMapping_upsert(user, p) {
+  OfficerMapping_requireManage_(user);
   var data = p || {};
   if (!data.api_officer_name) throw new Error('ระบุชื่อพนักงานใน Stock API');
   if (!data.lms_user_id) throw new Error('เลือกระบุพนักงานในระบบ LMS');
@@ -4610,6 +4564,7 @@ async function OfficerMapping_upsert(user, p) {
 }
 
 async function OfficerMapping_delete(user, p) {
+  OfficerMapping_requireManage_(user);
   var data = p || {};
   var id = data.id;
   if (!id) throw new Error('ระบุ ID ที่ต้องการลบ');

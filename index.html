@@ -6031,7 +6031,11 @@ async function api(req) {
     '#/expenses/all':     { title: 'ใบเบิกทั้งหมด',       sub: 'รายการใบเบิกค่าใช้จ่ายทั้งหมดในระบบ',      icon: 'inbox-fill' },
     '#/expenses/view': { title: 'รายละเอียดการเบิก',   sub: 'ดูข้อมูลและอนุมัติการเบิกจ่าย',         icon: 'receipt-cutoff' },
     '#/missions':     { title: 'งานออกนอกพื้นที่',   sub: 'เบิกค่าเดินทาง',          icon: 'signpost-2-fill' },
+    '#/missions/view': { title: 'รายละเอียดงานนอกพื้นที่', sub: 'ดูข้อมูลและสถานะการอนุมัติ', icon: 'signpost-2-fill' },
+    '#/leaves/view':  { title: 'รายละเอียดใบลา',     sub: 'ดูข้อมูลและสถานะการอนุมัติ',          icon: 'file-earmark-text' },
+    '#/leaves/print': { title: 'พิมพ์ใบลา',          sub: 'แบบฟอร์มใบลาสำหรับพิมพ์',             icon: 'printer' },
     '#/reports':      { title: 'รายงานสถิติ',        sub: 'สถิติการลาในปีงบประมาณ',              icon: 'graph-up' },
+    '#/reports/expenses': { title: 'รายงานสถิติ',    sub: 'สถิติการลาในปีงบประมาณ',              icon: 'graph-up' },
     '#/users':        { title: 'จัดการผู้ใช้',        sub: 'ผู้ใช้ระบบ ครู บุคลากร',              icon: 'people-fill' },
     '#/pending-users': { title: 'คำขอสมัครสมาชิก', sub: 'รออนุมัติจากผู้ดูแลระบบ', icon: 'person-fill-exclamation' },
     '#/quotas':       { title: 'จัดการสิทธิ์วันลา',  sub: 'เพิ่มลดและดูแลสิทธิ์คงเหลือของพนักงานทุกคน', icon: 'person-gear' },
@@ -6436,7 +6440,7 @@ async function api(req) {
   // ── Render Shell ───────────────────────────────────
   function renderShell() {
     var u = Store.user || {};
-    var meta = PAGE_META[location.hash] || PAGE_META['#/dashboard'];
+    var meta = PAGE_META[location.hash.split('?')[0]] || PAGE_META['#/dashboard'];
     var dev = (Store.boot && Store.boot.dev) || APP_DEV;
     var app = (Store.boot && Store.boot.app) || {};
     var year = new Date().getFullYear();
@@ -6910,6 +6914,8 @@ async function api(req) {
     hasCap: hasCap, call: call,
     formatBankAccount: formatBankAccount,
     formatBankAccountHtml: formatBankAccountHtml,
+    sidebarNavHtml: sidebarNavHtml,
+    dataURLtoBlob: dataURLtoBlob,
     THAI_BANKS: THAI_BANKS,
     getBankMeta: getBankMeta,
     parseUserBankAccounts: parseUserBankAccounts,
@@ -6932,6 +6938,9 @@ async function api(req) {
   var alertSuccess = LMS.alertSuccess, alertError = LMS.alertError, confirmModal = LMS.confirmModal;
   var formatBankAccount = LMS.formatBankAccount, formatBankAccountHtml = LMS.formatBankAccountHtml;
   var THAI_BANKS = LMS.THAI_BANKS, getBankMeta = LMS.getBankMeta, parseUserBankAccounts = LMS.parseUserBankAccounts;
+  // These live in the core module above; without importing them the pending-users,
+  // stock-bills and avatar-upload code threw "ReferenceError: X is not defined".
+  var Store = LMS.Store, sidebarNavHtml = LMS.sidebarNavHtml, dataURLtoBlob = LMS.dataURLtoBlob;
   function page() { return $('#page'); }
   function setPage(html) { var p = page(); if (p) p.innerHTML = html; }
   function skBlocks(n, h) {
