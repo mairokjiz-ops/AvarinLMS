@@ -5101,8 +5101,16 @@ body.t27 .s27-main .page-wrap { padding-top: 24px; }
 }
   </style>
   <style id="no-dup-title-2027">
-/* หน้าใดมีหัวข้อใหญ่ของตัวเองแล้ว ไม่ต้องซ้ำชื่อหน้าที่แถบบน */
-body.t27:has(#page h1) .s27-page-text { display: none; }
+/* ชื่อหน้าอยู่ที่แถบบนที่เดียว: ซ่อนหัวข้อใหญ่ในหน้า (ปุ่มข้างหัวข้อยังอยู่) */
+body.t27 .ot27-head > div:first-child:has(> h1), body.t27 .ef27-intro { display: none; }
+body.t27 .ot27-head { justify-content: flex-end; }
+body.t27 .ot27-head:not(:has(> :nth-child(2))) { display: none; }
+  </style>
+  <style id="nav-still-2027">
+/* เมนูข้างนิ่งสนิท: ปิดการเลื่อน/ขยายจากธีมเดิมทุกชั้น เหลือแค่เปลี่ยนสีพื้น */
+body.t27 .sb-link, body.t27 .sb-link:hover, body.t27 .sb-link:active, body.t27 .sb-link.is-active,
+body.t27 .sb-link i, body.t27 .sb-link:hover i, body.t27 .sb-link.is-active i { transform: none !important; }
+body.t27 .sb-link { transition: background-color .3s var(--t-ease), color .3s var(--t-ease) !important; }
   </style>
   <style id="leave-2027">
 /* ══ ยื่นใบลา 2027 ═══════════════════════════════════════════════ */
@@ -7376,7 +7384,7 @@ async function api(req) {
     '#/leaves/mine':  { title: 'ใบลาของฉัน',         sub: 'ประวัติการลาทั้งหมด',                 icon: 'person-vcard-fill' },
     '#/leaves/all':   { title: 'รายการใบลาทั้งหมด',  sub: 'จัดการใบลาในระบบ',                    icon: 'inbox-fill' },
     '#/leaves/inbox': { title: 'งานรอดำเนินการ',     sub: 'ใบลาที่รอการตรวจ/อนุมัติของคุณ',     icon: 'check2-square' },
-    '#/calendar':     { title: 'ปฏิทินลา',           sub: 'แสดงวันลาทั้งบริษัท',                 icon: 'calendar3' },
+    '#/calendar':     { title: 'ปฏิทินลา',           sub: 'ใครลาวันไหน กดที่วันเพื่อดูรายชื่อ',                 icon: 'calendar3' },
     '#/expenses':     { title: 'ใบเบิกค่าใช้จ่าย',       sub: 'จัดการและติดตามคำขอเบิกเงินสะสม/ค่าเดินทาง',      icon: 'cash-coin' },
     '#/expenses/new':   { title: 'เบิกค่าใช้จ่าย',       sub: 'กรอกรายละเอียดเพื่อขออนุมัติค่าใช้จ่าย',    icon: 'cash-coin' },
     '#/expenses/overtime': { title: 'เบิกค่าทำงานล่วงเวลา', sub: 'ขออนุมัติทำงานล่วงเวลา (OT แบบกลุ่ม) และพิมพ์แบบฟอร์ม', icon: 'clock-history' },
@@ -7398,7 +7406,7 @@ async function api(req) {
     '#/branches':     { title: 'ผังองค์กร',   sub: 'แสดงผังตามแผนก', icon: 'diagram-3' },
     '#/schedule':     { title: 'ตารางทำงานสาขา',     sub: 'ตารางทำงานและคนแทนอัตโนมัติ (6 วัน หยุด 1 วัน)', icon: 'calendar-week' },
     '#/audit':        { title: 'บันทึกระบบ',         sub: 'ประวัติการใช้งาน',                    icon: 'shield-check' },
-    '#/rentals':      { title: 'การเช่า-หมดอายุ',    sub: 'ติดตามรายการเช่าและสัญญาหมดอายุของพนักงานและระบบสำนักงาน', icon: 'calendar-range' },
+    '#/rentals':      { title: 'การเช่าและสัญญา',    sub: 'ติดตามรายการเช่าและสัญญาหมดอายุของพนักงานและระบบสำนักงาน', icon: 'calendar-range' },
     '#/commission-special': { title: 'ค่าคอมหน้าร้าน', sub: 'ค่าคอมรายคนต่อเดือน', icon: 'trophy-fill' },
     '#/stock-bills': { title: 'บิลสินค้าเข้า', sub: 'ระบบบันทึกเอกสารบิลสินค้าเข้า จัดเก็บรูปบิล R2 และส่ง LINE Flex', icon: 'receipt-cutoff' }
   };
