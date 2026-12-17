@@ -9741,7 +9741,8 @@ async function api(req) {
   }
 
   // ── สรุปวันลาทุกคน (admin) ─────────────────────────
-  // ตารางเดียว: ใช้/สิทธิ์/คงเหลือ ของทุกประเภท + รออนุมัติ · เรียงคอลัมน์ได้ · กรองแผนก/สาขา · ส่งออก CSV
+  // การ์ดคนละใบ: เลขใหญ่ = วันที่เหลือของ ป่วย/กิจ/พักร้อน · สีแดง = เกินสิทธิ์ · สีส้ม = ใกล้หมด
+  // เรียงคนที่ใกล้หมด/เกินสิทธิ์ขึ้นก่อน · กรองชื่อ/แผนก/สาขา · ปีนี้/ปีหน้า/ปีก่อน · ส่งออก CSV
   function renderLeaveSummary() {
     if (!hasCap('setting.manage|leave.adjust_quota')) { toast('ไม่มีสิทธิ์', 'warning'); location.hash = '#/dashboard'; return; }
     var curYear = new Date().getFullYear();
@@ -9751,61 +9752,106 @@ async function api(req) {
       { key: 'annual',       label: 'ลาพักร้อน' },
       { key: 'compensatory', label: 'หยุดชดเชย' }
     ];
-    var MAIN = ['sick', 'personal', 'annual']; // นับรวมใน "ใช้รวม" (ไม่รวมหยุดชดเชย เหมือนรายงานภาพรวม)
-    var st = { q: '', department: '', branch: '', fiscal_year: curYear, sort: 'total', dir: -1, users: [] };
+    var MAIN = [
+      { key: 'sick',     label: 'ป่วย' },
+      { key: 'personal', label: 'กิจ' },
+      { key: 'annual',   label: 'พักร้อน' }
+    ];
+    var YEARS = [
+      { y: curYear,     label: 'ปีนี้ ' + (curYear + 543) },
+      { y: curYear + 1, label: 'ปีหน้า ' + (curYear + 544) },
+      { y: curYear - 1, label: 'ปีก่อน ' + (curYear + 542) }
+    ];
+    var SORTS = [
+      { key: 'risk',  label: 'ใกล้หมดสิทธิ์ก่อน' },
+      { key: 'name',  label: 'ชื่อ' },
+      { key: 'used',  label: 'ใช้มากสุด' }
+    ];
+    var AVATAR_TONES = [['#ede9fe', '#6d28d9'], ['#ccfbf1', '#0f766e'], ['#dbeafe', '#1d4ed8'], ['#fce7f3', '#be185d'], ['#fef3c7', '#b45309'], ['#dcfce7', '#15803d']];
+    var st = { q: '', department: '', branch: '', fiscal_year: curYear, sort: 'risk', users: [], warn: 80, loaded: false };
+
+    function chips(attr, items, activeVal, valKey) {
+      return items.map(function (it) {
+        var v = it[valKey];
+        return '<button type="button" class="ls-chip' + (v === activeVal ? ' active' : '') + '" data-' + attr + '="' + esc(String(v)) + '">' + esc(it.label) + '</button>';
+      }).join('');
+    }
 
     setPage(
       '<style>'
-      + '.ls-kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:14px 0; }'
-      + '@media(max-width:900px){ .ls-kpis { grid-template-columns:repeat(2,1fr); } }'
-      + '.ls-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; background:#fff; border:1px solid #e8edf3; border-radius:14px; }'
-      + '.ls-table { width:100%; border-collapse:collapse; font-size:13px; min-width:900px; }'
-      + '.ls-table th { position:sticky; top:0; background:#f8fafc; color:#475569; font-weight:700; font-size:12px; padding:10px 10px; text-align:right; border-bottom:1px solid #e2e8f0; white-space:nowrap; cursor:pointer; user-select:none; }'
-      + '.ls-table th:first-child, .ls-table th.ls-left { text-align:left; }'
-      + '.ls-table th:hover { color:#024ad8; }'
-      + '.ls-table th .bi { font-size:10px; margin-left:3px; }'
-      + '.ls-table td { padding:9px 10px; border-bottom:1px solid #f1f5f9; text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }'
-      + '.ls-table td.ls-left { text-align:left; }'
-      + '.ls-table tbody tr:hover { background:#f8faff; }'
-      + '.ls-name { font-weight:700; color:#0f172a; }'
-      + '.ls-sub { font-size:11.5px; color:#64748b; }'
-      + '.ls-cell-used { font-weight:700; }'
-      + '.ls-cell-lim { color:#94a3b8; font-weight:400; }'
-      + '.ls-cell-rem { display:block; font-size:11px; color:#64748b; }'
-      + '.ls-warn .ls-cell-used { color:#d97706; }'
-      + '.ls-over .ls-cell-used { color:#dc2626; }'
-      + '.ls-total { font-weight:800; color:#024ad8; }'
-      + '.ls-pend { display:inline-block; background:#fef3c7; color:#b45309; font-weight:700; font-size:11.5px; padding:2px 8px; border-radius:20px; }'
-      + '.ls-table tfoot td { background:#f8fafc; font-weight:800; border-top:2px solid #e2e8f0; }'
-      + '@media print { .toolbar, .ls-no-print { display:none !important; } .ls-wrap { border:none; overflow:visible; } .ls-table { min-width:0; font-size:11px; } }'
+      + '.ls-chip { border:1px solid #cbd5e1; background:#fff; color:#334155; border-radius:999px; padding:6px 14px; font-size:13px; font-weight:600; cursor:pointer; font-family:inherit; white-space:nowrap; }'
+      + '.ls-chip:hover { border-color:#024ad8; color:#024ad8; }'
+      + '.ls-chip.active { background:#024ad8; border-color:#024ad8; color:#fff; }'
+      + '.ls-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:14px 0; }'
+      + '.ls-kpi { background:#f1f5f9; border-radius:12px; padding:14px 16px; }'
+      + '.ls-kpi-label { font-size:13px; color:#64748b; font-weight:600; }'
+      + '.ls-kpi-value { font-size:28px; font-weight:800; color:#0f172a; line-height:1.2; margin-top:2px; }'
+      + '.ls-kpi.warn { background:#fef3c7; } .ls-kpi.warn .ls-kpi-label, .ls-kpi.warn .ls-kpi-value { color:#b45309; }'
+      + '.ls-sortbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px; font-size:13px; color:#64748b; }'
+      + '.ls-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:14px; }'
+      + '.ls-card { background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:16px; }'
+      + '.ls-card.over { border:2px solid #ef4444; }'
+      + '.ls-card.warn { border:2px solid #f59e0b; }'
+      + '.ls-head { display:flex; align-items:center; gap:12px; margin-bottom:14px; }'
+      + '.ls-avatar { width:44px; height:44px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:17px; flex-shrink:0; overflow:hidden; }'
+      + '.ls-avatar img { width:100%; height:100%; object-fit:cover; }'
+      + '.ls-name { font-weight:800; font-size:15.5px; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }'
+      + '.ls-sub { font-size:12.5px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }'
+      + '.ls-badge { font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px; white-space:nowrap; }'
+      + '.ls-badge.over { background:#fee2e2; color:#b91c1c; } .ls-badge.warn { background:#fef3c7; color:#b45309; }'
+      + '.ls-tiles { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }'
+      + '.ls-tile { background:#f1f5f9; border-radius:12px; padding:10px 6px 9px; text-align:center; }'
+      + '.ls-tile-label { font-size:13px; font-weight:700; color:#475569; }'
+      + '.ls-tile-big { font-size:36px; font-weight:800; color:#0f172a; line-height:1.1; margin:2px 0; font-variant-numeric:tabular-nums; }'
+      + '.ls-tile-sub { font-size:12px; color:#64748b; }'
+      + '.ls-bar { height:5px; border-radius:3px; background:#e2e8f0; margin:7px 8px 0; overflow:hidden; }'
+      + '.ls-bar i { display:block; height:100%; background:#22c55e; border-radius:3px; }'
+      + '.ls-tile.warn { background:#fef3c7; } .ls-tile.warn .ls-tile-label, .ls-tile.warn .ls-tile-big, .ls-tile.warn .ls-tile-sub { color:#b45309; } .ls-tile.warn .ls-bar i { background:#f59e0b; }'
+      + '.ls-tile.over { background:#fee2e2; } .ls-tile.over .ls-tile-label, .ls-tile.over .ls-tile-big, .ls-tile.over .ls-tile-sub { color:#b91c1c; } .ls-tile.over .ls-bar i { background:#ef4444; }'
+      + '.ls-foot { display:flex; justify-content:space-between; gap:8px; margin-top:12px; font-size:13px; color:#64748b; }'
+      + '.ls-foot .pend { color:#b45309; font-weight:700; }'
+      + '@media(max-width:900px){ .ls-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } }'
+      + '@media(max-width:640px){ .ls-grid { grid-template-columns:1fr; } .ls-tile-big { font-size:32px; } }'
+      + '@media print { .toolbar, .ls-sortbar, .ls-no-print { display:none !important; } .ls-grid { grid-template-columns:repeat(2,1fr); } .ls-card { break-inside:avoid; } }'
       + '</style>'
-      + '<div class="toolbar ls-no-print" style="align-items:center;flex-wrap:wrap;gap:10px">'
-      + '  <div class="search-box" style="flex:1;min-width:160px"><i class="bi bi-search"></i><input type="text" id="ls-q" placeholder="ค้นหาชื่อ / ตำแหน่ง..."></div>'
-      + '  <select class="select" id="ls-dept" style="max-width:180px"><option value="">ทุกแผนก</option>'
+      + '<div class="toolbar" style="align-items:center;flex-wrap:wrap;gap:8px">'
+      + '  <div id="ls-years" style="display:flex;gap:6px;flex-wrap:wrap">' + chips('fy', YEARS, st.fiscal_year, 'y') + '</div>'
+      + '  <div style="flex:1"></div>'
+      + '  <div class="search-box" style="min-width:180px;max-width:240px"><i class="bi bi-search"></i><input type="text" id="ls-q" placeholder="ค้นหาชื่อ / ตำแหน่ง..."></div>'
+      + '  <select class="select" id="ls-dept" style="max-width:170px"><option value="">ทุกแผนก</option>'
       + DEPARTMENTS.map(function (d) { return '<option value="' + esc(d) + '">' + esc(d) + '</option>'; }).join('')
       + '  </select>'
-      + '  <select class="select" id="ls-branch" style="max-width:160px"><option value="">ทุกสาขา</option>'
+      + '  <select class="select" id="ls-branch" style="max-width:150px"><option value="">ทุกสาขา</option>'
       + BRANCHES.map(function (b) { return '<option value="' + esc(b) + '">' + esc(b) + '</option>'; }).join('')
       + '  </select>'
-      + '  <select class="select" id="ls-fy" style="max-width:170px">'
-      + [1, 0, -1, -2].map(function (offset) {
-          var y = curYear + offset;
-          var tag = offset === 1 ? ' (ปีหน้า)' : (offset === 0 ? ' (ปีนี้)' : '');
-          return '<option value="' + y + '"' + (offset === 0 ? ' selected' : '') + '>ปี ' + (y + 543) + tag + '</option>';
-        }).join('')
-      + '  </select>'
-      + '  <button class="btn btn-ghost" id="ls-export"><i class="bi bi-file-earmark-spreadsheet"></i> ส่งออก Excel</button>'
+      + '  <button class="btn btn-ghost" id="ls-export"><i class="bi bi-file-earmark-spreadsheet"></i> Excel</button>'
       + '  <button class="btn btn-ghost" onclick="window.print()"><i class="bi bi-printer"></i> พิมพ์</button>'
       + '</div>'
       + '<div id="ls-kpis" class="ls-kpis"></div>'
-      + '<div id="ls-body">' + skBlocks(1, 320) + '</div>');
+      + '<div class="ls-sortbar">เรียงตาม <span id="ls-sorts" style="display:flex;gap:6px;flex-wrap:wrap">' + chips('sort', SORTS, st.sort, 'key') + '</span></div>'
+      + '<div id="ls-body">' + skBlocks(4, 180) + '</div>');
 
     function statOf(u, k) {
       var it = (u.quota_stats && u.quota_stats.items && u.quota_stats.items[k]) || {};
       return { used: Number(it.used || 0), limit: Number(it.limit || 0), remaining: Number(it.remaining || 0) };
     }
     function totalUsed(u) {
-      return round2(MAIN.reduce(function (s, k) { return s + statOf(u, k).used; }, 0));
+      return round2(MAIN.reduce(function (s, t) { return s + statOf(u, t.key).used; }, 0));
+    }
+    // 2 = เกินสิทธิ์, 1 = ใกล้หมด (ถึงเกณฑ์เตือน), 0 = ปกติ
+    function levelOf(s) {
+      if (s.limit <= 0) return 0;
+      if (s.used > s.limit) return 2;
+      return (s.used * 100 / s.limit >= st.warn) ? 1 : 0;
+    }
+    function riskOf(u) {
+      var lv = 0, maxPct = 0;
+      MAIN.forEach(function (t) {
+        var s = statOf(u, t.key);
+        lv = Math.max(lv, levelOf(s));
+        if (s.limit > 0) maxPct = Math.max(maxPct, s.used / s.limit);
+      });
+      return { level: lv, pct: maxPct };
     }
     function filtered() {
       var q = st.q.toLowerCase();
@@ -9816,97 +9862,82 @@ async function api(req) {
         return true;
       });
     }
-    function sortKey(u) {
-      if (st.sort === 'name') return String(u.full_name || '');
-      if (st.sort === 'department') return String(u.department || '');
-      if (st.sort === 'total') return totalUsed(u);
-      if (st.sort === 'pending') return Number(u.pending_days || 0);
-      return statOf(u, st.sort).used;
-    }
+    function byName(a, b) { return String(a.full_name || '').localeCompare(String(b.full_name || ''), 'th'); }
     function sorted(list) {
       return list.slice().sort(function (a, b) {
-        var x = sortKey(a), y = sortKey(b);
-        var c = (typeof x === 'string') ? x.localeCompare(y, 'th') : (x - y);
-        if (c === 0) c = String(a.full_name || '').localeCompare(String(b.full_name || ''), 'th');
-        return c * st.dir;
+        if (st.sort === 'name') return byName(a, b);
+        if (st.sort === 'used') return (totalUsed(b) - totalUsed(a)) || byName(a, b);
+        var ra = riskOf(a), rb = riskOf(b);
+        return (rb.level - ra.level) || (rb.pct - ra.pct) || byName(a, b);
       });
+    }
+
+    function avatarHtml(u) {
+      var name = String(u.full_name || '?');
+      if (u.avatar) return '<div class="ls-avatar"><img src="' + esc(u.avatar) + '" alt="" referrerpolicy="no-referrer"></div>';
+      var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 997;
+      var tone = AVATAR_TONES[h % AVATAR_TONES.length];
+      return '<div class="ls-avatar" style="background:' + tone[0] + ';color:' + tone[1] + '">' + esc(name.substring(0, 1).toUpperCase()) + '</div>';
+    }
+    // ตัวเลขสั้นสำหรับการ์ด (เช่น 1.5) — formatDaysHours ยาวเกินช่อง
+    function num(v) { return String(Math.round(Number(v || 0) * 100) / 100); }
+    // เลขใหญ่ = วันเต็ม · ถ้ามีเศษชั่วโมงแสดงตัวเล็ก "+4 ชม." (1 วัน = 8 ชม. เหมือน formatDaysHours)
+    function bigDays(v) {
+      var totalHours = Math.round(Number(v || 0) * 8 * 2) / 2;
+      var d = Math.floor(totalHours / 8), h = Math.round((totalHours - d * 8) * 10) / 10;
+      return d + (h > 0 ? '<span style="font-size:13px;font-weight:700"> +' + h + ' ชม.</span>' : '');
+    }
+    function tileHtml(t, s) {
+      var lv = levelOf(s);
+      var cls = lv === 2 ? ' over' : (lv === 1 ? ' warn' : '');
+      var pct = s.limit > 0 ? Math.min(100, Math.round(s.used * 100 / s.limit)) : 0;
+      return '<div class="ls-tile' + cls + '">'
+        + '<div class="ls-tile-label">' + t.label + '</div>'
+        + '<div class="ls-tile-big">' + bigDays(s.remaining) + '</div>'
+        + '<div class="ls-tile-sub">ใช้ ' + num(s.used) + ' / ' + num(s.limit) + ' วัน</div>'
+        + '<div class="ls-bar"><i style="width:' + pct + '%"></i></div>'
+        + '</div>';
+    }
+    function cardHtml(u) {
+      var r = riskOf(u);
+      var cardCls = r.level === 2 ? ' over' : (r.level === 1 ? ' warn' : '');
+      var badge = r.level === 2 ? '<span class="ls-badge over">เกินสิทธิ์</span>' : (r.level === 1 ? '<span class="ls-badge warn">ใกล้หมด</span>' : '');
+      var sub = [u.department, u.branch].filter(Boolean).join(' · ') || (u.position || '-');
+      var comp = statOf(u, 'compensatory');
+      var pend = Number(u.pending_count || 0)
+        ? '<span class="pend"><i class="bi bi-hourglass-split"></i> รออนุมัติ ' + u.pending_count + ' ใบ</span>'
+        : '<span>ไม่มีใบค้าง</span>';
+      return '<div class="ls-card' + cardCls + '">'
+        + '<div class="ls-head">' + avatarHtml(u)
+        + '<div style="flex:1;min-width:0"><div class="ls-name">' + esc(u.full_name || '-') + '</div><div class="ls-sub">' + esc(sub) + '</div></div>'
+        + badge + '</div>'
+        + '<div class="ls-tiles">' + MAIN.map(function (t) { return tileHtml(t, statOf(u, t.key)); }).join('') + '</div>'
+        + '<div class="ls-foot"><span>หยุดชดเชย เหลือ ' + formatDaysHours(comp.remaining) + '</span>' + pend + '</div>'
+        + '</div>';
     }
 
     function render() {
       if (!st.loaded || !$('#ls-body')) return; // ยังโหลดไม่เสร็จ / ออกจากหน้าไปแล้ว
       var list = sorted(filtered());
-      var warnPct = st.warn || 80;
 
-      // KPI
-      var sumUsed = 0, nearOut = 0, pendCount = 0, pendDays = 0;
+      var sumUsed = 0, nearOut = 0, pendCount = 0;
       list.forEach(function (u) {
         sumUsed += totalUsed(u);
         pendCount += Number(u.pending_count || 0);
-        pendDays += Number(u.pending_days || 0);
-        var hit = MAIN.some(function (k) { var s = statOf(u, k); return s.limit > 0 && s.used * 100 / s.limit >= warnPct; });
-        if (hit) nearOut++;
+        if (riskOf(u).level > 0) nearOut++;
       });
-      $('#ls-kpis').innerHTML = ''
-        + statBox('พนักงานที่แสดง', list.length + ' / ' + st.users.length + ' คน', 'people-fill', 'indigo')
-        + statBox('วันลาที่ใช้รวม (ป่วย·กิจ·พักร้อน)', formatDaysHours(round2(sumUsed)), 'calendar-check', 'sky')
-        + statBox('ใช้สิทธิ์ถึง ' + warnPct + '% ขึ้นไป', nearOut + ' คน', 'exclamation-triangle-fill', 'amber')
-        + statBox('รออนุมัติ', pendCount + ' ใบ · ' + formatDaysHours(round2(pendDays)), 'hourglass-split', 'rose');
-
-      if (list.length === 0) {
-        $('#ls-body').innerHTML = '<div class="card">' + emptyState('person-slash', 'ไม่พบพนักงานในเงื่อนไขที่เลือก') + '</div>';
-        return;
+      function kpi(label, value, cls) {
+        return '<div class="ls-kpi' + (cls ? ' ' + cls : '') + '"><div class="ls-kpi-label">' + label + '</div><div class="ls-kpi-value">' + value + '</div></div>';
       }
+      $('#ls-kpis').innerHTML = kpi('พนักงาน', list.length + ' คน')
+        + kpi('ใช้วันลาไปแล้ว', formatDaysHours(round2(sumUsed)))
+        + kpi('ใกล้หมด / เกินสิทธิ์', nearOut + ' คน', nearOut ? 'warn' : '')
+        + kpi('รออนุมัติ', pendCount + ' ใบ');
 
-      function th(key, label, left) {
-        var icon = st.sort === key ? (st.dir > 0 ? 'bi-caret-up-fill' : 'bi-caret-down-fill') : 'bi-chevron-expand';
-        return '<th data-sort="' + key + '"' + (left ? ' class="ls-left"' : '') + '>' + label + '<i class="bi ' + icon + '"></i></th>';
-      }
-      function cell(s) {
-        var pct = s.limit > 0 ? s.used * 100 / s.limit : 0;
-        var cls = s.limit > 0 && s.used > s.limit ? 'ls-over' : (pct >= warnPct ? 'ls-warn' : '');
-        return '<td class="' + cls + '"><span class="ls-cell-used">' + formatDaysHours(s.used) + '</span>'
-          + '<span class="ls-cell-lim"> / ' + formatDaysHours(s.limit) + '</span>'
-          + '<span class="ls-cell-rem">เหลือ ' + formatDaysHours(s.remaining) + '</span></td>';
-      }
-
-      var foot = { total: 0, pend: 0 };
-      TYPES.forEach(function (t) { foot[t.key] = 0; });
-      var rows = list.map(function (u) {
-        TYPES.forEach(function (t) { foot[t.key] += statOf(u, t.key).used; });
-        var tot = totalUsed(u);
-        foot.total += tot;
-        foot.pend += Number(u.pending_days || 0);
-        var sub = [u.position, u.branch].filter(Boolean).join(' · ');
-        return '<tr>'
-          + '<td class="ls-left"><div class="ls-name">' + esc(u.full_name || '-') + '</div>' + (sub ? '<div class="ls-sub">' + esc(sub) + '</div>' : '') + '</td>'
-          + '<td class="ls-left">' + esc(u.department || '-') + '</td>'
-          + TYPES.map(function (t) { return cell(statOf(u, t.key)); }).join('')
-          + '<td class="ls-total">' + formatDaysHours(tot) + '</td>'
-          + '<td>' + (u.pending_count ? '<span class="ls-pend">' + u.pending_count + ' ใบ · ' + formatDaysHours(u.pending_days) + '</span>' : '<span style="color:#cbd5e1">-</span>') + '</td>'
-          + '</tr>';
-      }).join('');
-
-      $('#ls-body').innerHTML = '<div class="ls-wrap"><table class="ls-table">'
-        + '<thead><tr>' + th('name', 'ชื่อพนักงาน', true) + th('department', 'แผนก', true)
-        + TYPES.map(function (t) { return th(t.key, t.label + ' <span style="font-weight:400;color:#94a3b8">ใช้/สิทธิ์</span>'); }).join('')
-        + th('total', 'ใช้รวม') + th('pending', 'รออนุมัติ') + '</tr></thead>'
-        + '<tbody>' + rows + '</tbody>'
-        + '<tfoot><tr><td class="ls-left" colspan="2">รวม ' + list.length + ' คน · ปี ' + (st.fiscal_year + 543) + '</td>'
-        + TYPES.map(function (t) { return '<td>' + formatDaysHours(round2(foot[t.key])) + '</td>'; }).join('')
-        + '<td class="ls-total">' + formatDaysHours(round2(foot.total)) + '</td>'
-        + '<td>' + formatDaysHours(round2(foot.pend)) + '</td></tr></tfoot>'
-        + '</table></div>'
-        + '<div class="ls-no-print" style="font-size:12px;color:#94a3b8;margin-top:8px">'
-        + 'นับเฉพาะใบลาที่อนุมัติแล้ว · สีส้ม = ใช้ถึง ' + warnPct + '% ของสิทธิ์ · สีแดง = เกินสิทธิ์ · กดหัวคอลัมน์เพื่อเรียงลำดับ</div>';
-
-      $$('#ls-body th[data-sort]').forEach(function (h) {
-        h.addEventListener('click', function () {
-          var k = h.getAttribute('data-sort');
-          if (st.sort === k) st.dir = -st.dir;
-          else { st.sort = k; st.dir = (k === 'name' || k === 'department') ? 1 : -1; }
-          render();
-        });
-      });
+      $('#ls-body').innerHTML = list.length
+        ? '<div class="ls-grid">' + list.map(cardHtml).join('') + '</div>'
+          + '<div class="ls-no-print" style="font-size:12px;color:#94a3b8;margin-top:10px">เลขใหญ่ = วันที่เหลือ · นับเฉพาะใบลาที่อนุมัติแล้ว · สีส้ม = ใช้ถึง ' + st.warn + '% ของสิทธิ์ · สีแดง = เกินสิทธิ์</div>'
+        : '<div class="card">' + emptyState('person-slash', 'ไม่พบพนักงานในเงื่อนไขที่เลือก') + '</div>';
     }
 
     function exportCsv() {
@@ -9935,7 +9966,7 @@ async function api(req) {
 
     function load() {
       st.loaded = false;
-      $('#ls-body').innerHTML = skBlocks(1, 320);
+      $('#ls-body').innerHTML = skBlocks(4, 180);
       Spinner.show('กำลังโหลดสรุปวันลา...', { stages: ['อ่านข้อมูลพนักงาน', 'คำนวณวันลา'] });
       call('leave.all_users_quotas', { fiscal_year: st.fiscal_year }).then(function (r) {
         Spinner.hide();
@@ -9947,6 +9978,23 @@ async function api(req) {
       }).catch(function (e) { Spinner.hide(); alertError('โหลดข้อมูลไม่สำเร็จ', e.message); });
     }
 
+    function setActive(groupSel, attr, val) {
+      $$(groupSel + ' [data-' + attr + ']').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-' + attr) === String(val)); });
+    }
+    $$('#ls-years [data-fy]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        st.fiscal_year = Number(b.getAttribute('data-fy'));
+        setActive('#ls-years', 'fy', st.fiscal_year);
+        load();
+      });
+    });
+    $$('#ls-sorts [data-sort]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        st.sort = b.getAttribute('data-sort');
+        setActive('#ls-sorts', 'sort', st.sort);
+        render();
+      });
+    });
     var t;
     $('#ls-q').addEventListener('input', function () {
       clearTimeout(t);
@@ -9954,7 +10002,6 @@ async function api(req) {
     });
     $('#ls-dept').addEventListener('change', function () { st.department = $('#ls-dept').value; render(); });
     $('#ls-branch').addEventListener('change', function () { st.branch = $('#ls-branch').value; render(); });
-    $('#ls-fy').addEventListener('change', function () { st.fiscal_year = Number($('#ls-fy').value); load(); });
     $('#ls-export').addEventListener('click', exportCsv);
 
     load();
