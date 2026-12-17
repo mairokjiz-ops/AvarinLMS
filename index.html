@@ -4823,6 +4823,22 @@ body.t27 .hl-card .t27-ring-label { font-size: 10px; }
   </style>
 
   <style id="brand-2027">
+/* แถบเลื่อน 2027: บาง มน สีโทนแบรนด์ ไม่มีปุ่มลูกศร */
+body.t27 ::-webkit-scrollbar { width: 12px; height: 12px; }
+body.t27 ::-webkit-scrollbar-track, body.t27 ::-webkit-scrollbar-corner { background: transparent; }
+body.t27 ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+body.t27 ::-webkit-scrollbar-thumb { background-color: #c9d8ee; border: 4px solid transparent; background-clip: padding-box; border-radius: 999px; min-height: 40px; }
+body.t27 ::-webkit-scrollbar-thumb:hover { background-color: #8fb0de; border-width: 3px; }
+body.t27 ::-webkit-scrollbar-thumb:active { background-color: var(--t-acc); border-width: 3px; }
+/* เมนูข้าง: แถบเลื่อนโผล่เฉพาะตอนชี้เมาส์ + เงาจางขอบล่างบอกว่ายังมีเมนูต่อ */
+body.t27 .s27-nav::-webkit-scrollbar { width: 8px; }
+body.t27 .s27-nav::-webkit-scrollbar-thumb { background-color: transparent; border-width: 2px; }
+body.t27 .s27-nav:hover::-webkit-scrollbar-thumb { background-color: #c9d8ee; }
+body.t27 .s27-nav:hover::-webkit-scrollbar-thumb:hover { background-color: #8fb0de; }
+body.t27 .s27-nav { -webkit-mask-image: linear-gradient(#000 calc(100% - 24px), transparent); mask-image: linear-gradient(#000 calc(100% - 24px), transparent); padding-bottom: 24px; }
+@supports not selector(::-webkit-scrollbar) {
+  body.t27 * { scrollbar-width: thin; scrollbar-color: #c9d8ee transparent; }
+}
 /* กันจอกระพิบ: หน้าเดิมวาดใหม่ไม่ต้องจางเข้าอีก และไม่ต้องมีกรอบโฟกัสรอบพื้นที่เนื้อหา */
 body.t27 #page.t27-still > * { animation: none !important; }
 body.t27 #page { transition: none; }
