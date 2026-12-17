@@ -1909,7 +1909,13 @@ function Leaves_preview(user, p) {
   var days = duration.days;
   // ใช้ปีของวันที่เริ่มลา (เหมือน Leaves_create) — ลาล่วงหน้าข้ามปีต้องเทียบกับโควตาของปีนั้น ไม่ใช่ปีปัจจุบัน
   var previewStart = duration.start_date || data.start_date;
-  var stats = _leaveStats_(user.id, cfg_fiscalYear_(previewStart ? new Date(previewStart) : cfg_now_()));
+  // ลาแทนผู้อื่น: ใช้โควตาของพนักงานคนนั้น (สิทธิ์เดียวกับ leave.user_stats) ไม่ใช่ของผู้ที่ล็อกอิน
+  var statsUserId = user.id;
+  if (data.requester_id && String(data.requester_id) !== String(user.id)) {
+    Auth_requireCap(user, 'leave.view_all');
+    statsUserId = String(data.requester_id);
+  }
+  var stats = _leaveStats_(statsUserId, cfg_fiscalYear_(previewStart ? new Date(previewStart) : cfg_now_()));
   var s = stats.items[type] || { used: 0, limit: 0, remaining: 0 };
   var afterUsed = s.used + days;
   var afterRemaining = Math.max(0, s.limit - afterUsed);
@@ -1926,7 +1932,7 @@ function Leaves_preview(user, p) {
     after_remaining: afterRemaining,
     warn_threshold: _leaveWarnThreshold_(),
     warn: warn, over: over,
-    last_leave: _findLastLeave_(user.id, data.start_date)
+    last_leave: _findLastLeave_(statsUserId, data.start_date)
   };
 }
 

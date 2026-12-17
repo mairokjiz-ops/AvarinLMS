@@ -1393,6 +1393,19 @@ a:hover { text-decoration: underline; }
 .feat-cta-sub { font-size: 11.5px; opacity: .85; margin-top: 2px; }
 .feat-cta-arrow { font-size: 22px; opacity: .85; }
 
+/* ตัวเลือกปีของโควตาวันลา (ปีนี้ / ปีหน้า) */
+.quota-year-switch {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.quota-year-label { font-size: 13px; font-weight: 600; color: #475569; margin-right: 4px; }
+.quota-year-btn {
+  border: 1px solid #cbd5e1; background: #fff; color: #334155;
+  border-radius: 999px; padding: 5px 12px; font-size: 12.5px; font-weight: 600;
+  cursor: pointer; font-family: inherit;
+}
+.quota-year-btn.active { background: #024ad8; border-color: #024ad8; color: #fff; }
+
 /* Highlight KPIs (2-col big cards) */
 .highlight-grid {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
@@ -7026,6 +7039,7 @@ async function api(req) {
       '<div class="dash-mobile-only">' + renderDashboardMobile(d, sched) + '</div>' +
       '<div class="dash-desktop-only">' + renderDashboardDesktop(d, sched) + '</div>'
     );
+    wireQuotaYearSwitch((d || {}).fiscal_year, Number((d || {}).warn_threshold || 80));
   }
   // ── Desktop Layout (original) ─────────────────────
   function renderDashboardDesktop(d, sched) {
@@ -7036,29 +7050,7 @@ async function api(req) {
     var dMeStats = (dMe.stats) || { items: {} };
     var stats = dMeStats.items || {};
     var warn = Number(d.warn_threshold || 80);
-    var statHtml = '';
-    Object.keys(stats).forEach(function (k) {
-      if (k !== 'sick' && k !== 'personal' && k !== 'annual') return;
-      var s = stats[k];
-      var pct = s.percent || 0;
-      var tone = leaveTypeTone(k);
-      var icon = leaveTypeIcon(k);
-      var barCls = pct >= 100 ? ' over' : (pct >= warn ? ' warn' : '');
-      var warnIcon = pct >= 100 ? '<i class="bi bi-exclamation-octagon-fill" style="color:#ef4444"></i> เกินสิทธิ' : (pct >= warn ? '<i class="bi bi-exclamation-triangle-fill" style="color:#f59e0b"></i> ใกล้เต็ม' : '');
-      
-      statHtml += '<div class="stat-card tone-' + tone + '">'
-        + '  <div class="stat-label">' + esc(LMS.LEAVE_TYPE_LABEL[k]) + '</div>'
-        + '  <div class="stat-calc-label">คิดจากสิทธิโควตาปีนี้</div>'
-        + '  <div class="stat-value">' + formatDaysHours(s.used) + '</div>'
-        + '  <div class="stat-sub">สิทธิทั้งหมด ' + formatDaysHours(s.limit) + ' · เหลือ ' + formatDaysHours(s.remaining) + '</div>'
-        + '  <div class="progress" style="margin-top: 10px;"><div class="progress-bar' + barCls + '" style="width:' + Math.min(100, pct) + '%"></div></div>'
-        + '  <div class="card-top-bubble">'
-        + '    <div class="bubble-icon"><i class="bi bi-' + icon + '"></i></div>'
-        + '    <div class="bubble-pct">' + pct + '%</div>'
-        + '  </div>'
-        + '  ' + (warnIcon ? '<div style="font-size:11px;margin-top:6px">' + warnIcon + '</div>' : '')
-        + '</div>';
-    });
+    var statHtml = desktopStatCardsHtml(stats, warn, null);
     var heroKpi = ''
       + '<div class="hkpi"><div class="hkpi-label"><i class="bi bi-calendar-check"></i> ปีงบประมาณ</div>'
       + '<div class="hkpi-value">' + d.fiscal_year_be + '</div></div>';
@@ -7073,8 +7065,67 @@ async function api(req) {
       + '<div class="hero-sub">' + esc((LMS.Store.boot.roles || {})[u.role] || u.role) + ' · ' + esc(u.department || '-') + '</div>'
       + '<div class="hero-kpi">' + heroKpi + '</div>'
       + '</div>'
-      + '<div class="grid-3" style="margin-bottom:18px">' + statHtml + '</div>';
-
+      + quotaYearSwitchHtml(d.fiscal_year)
+      + '<div class="grid-3" id="dash-quota-desktop" style="margin-bottom:18px">' + statHtml + '</div>';
+    return html + renderDashboardDesktopRest(d, sched, dMe);
+  }
+  // ── ตัวเลือกปีของโควตาวันลา (ปีนี้ / ปีหน้า) ─────────
+  function quotaYearSwitchHtml(curFy) {
+    var fy = Number(curFy) || new Date().getFullYear();
+    function btn(y, label) {
+      return '<button type="button" class="quota-year-btn' + (y === fy ? ' active' : '') + '" data-quota-fy="' + y + '">'
+        + label + ' ' + (y + 543) + '</button>';
+    }
+    return '<div class="quota-year-switch">'
+      + '<span class="quota-year-label"><i class="bi bi-calendar3"></i> สิทธิ์วันลา</span>'
+      + btn(fy, 'ปีนี้') + btn(fy + 1, 'ปีหน้า')
+      + '</div>';
+  }
+  function wireQuotaYearSwitch(curFy, warn) {
+    var cur = Number(curFy) || new Date().getFullYear();
+    $$('.quota-year-btn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var fy = Number(b.getAttribute('data-quota-fy'));
+        $$('.quota-year-btn').forEach(function (x) {
+          x.classList.toggle('active', Number(x.getAttribute('data-quota-fy')) === fy);
+        });
+        call('leave.my_stats', { fiscal_year: fy }).then(function (s) {
+          var items = (s && s.items) || {};
+          var yearLabel = fy === cur ? null : (fy + 543);
+          var dk = $('#dash-quota-desktop'); if (dk) dk.innerHTML = desktopStatCardsHtml(items, warn, yearLabel);
+          var mb = $('#dash-quota-mobile'); if (mb) mb.innerHTML = highlightKpisHtml(items, warn);
+        }).catch(function (e) { alertError('โหลดสิทธิ์วันลาไม่สำเร็จ', e.message); });
+      });
+    });
+  }
+  function desktopStatCardsHtml(stats, warn, yearLabel) {
+    var statHtml = '';
+    Object.keys(stats).forEach(function (k) {
+      if (k !== 'sick' && k !== 'personal' && k !== 'annual') return;
+      var s = stats[k];
+      var pct = s.percent || 0;
+      var tone = leaveTypeTone(k);
+      var icon = leaveTypeIcon(k);
+      var barCls = pct >= 100 ? ' over' : (pct >= warn ? ' warn' : '');
+      var warnIcon = pct >= 100 ? '<i class="bi bi-exclamation-octagon-fill" style="color:#ef4444"></i> เกินสิทธิ' : (pct >= warn ? '<i class="bi bi-exclamation-triangle-fill" style="color:#f59e0b"></i> ใกล้เต็ม' : '');
+      
+      statHtml += '<div class="stat-card tone-' + tone + '">'
+        + '  <div class="stat-label">' + esc(LMS.LEAVE_TYPE_LABEL[k]) + '</div>'
+        + '  <div class="stat-calc-label">' + (yearLabel ? 'สิทธิโควตาปี ' + yearLabel : 'คิดจากสิทธิโควตาปีนี้') + '</div>'
+        + '  <div class="stat-value">' + formatDaysHours(s.used) + '</div>'
+        + '  <div class="stat-sub">สิทธิทั้งหมด ' + formatDaysHours(s.limit) + ' · เหลือ ' + formatDaysHours(s.remaining) + '</div>'
+        + '  <div class="progress" style="margin-top: 10px;"><div class="progress-bar' + barCls + '" style="width:' + Math.min(100, pct) + '%"></div></div>'
+        + '  <div class="card-top-bubble">'
+        + '    <div class="bubble-icon"><i class="bi bi-' + icon + '"></i></div>'
+        + '    <div class="bubble-pct">' + pct + '%</div>'
+        + '  </div>'
+        + '  ' + (warnIcon ? '<div style="font-size:11px;margin-top:6px">' + warnIcon + '</div>' : '')
+        + '</div>';
+    });
+    return statHtml;
+  }
+  function renderDashboardDesktopRest(d, sched, dMe) {
+    var html = '';
     if (hasCap('leave.view_all') && d.by_status) {
       var approvedVal = d.by_status.approved || 0;
       var pendingVal = (d.by_status.pending || 0) + (d.by_status.checked || 0) + (d.by_status.reviewed || 0);
@@ -7167,7 +7218,8 @@ async function api(req) {
     // 2) Featured CTA (role-aware)
     var ctaHtml = featuredCtaHtml(d);
     // 3) Highlight KPIs — 2 อันที่สำคัญที่สุด of user
-    var highlightHtml = highlightKpisHtml(stats, warn);
+    var highlightHtml = quotaYearSwitchHtml(d.fiscal_year)
+      + '<div id="dash-quota-mobile">' + highlightKpisHtml(stats, warn) + '</div>';
     // 4) Quick Stats Strip
     var quickHtml = quickStripHtml(d, stats);
     // 5) App Menu Grid — RBAC filtered
