@@ -4587,13 +4587,13 @@ body.t27 .sb-link {
   color: var(--t-ink) !important; border-radius: 999px !important; box-shadow: none !important;
   transition: background .3s var(--t-ease), transform .3s var(--t-ease), color .3s var(--t-ease) !important;
 }
-body.t27 .sb-link:hover { background: var(--t-acc-soft) !important; color: var(--t-violet-ink) !important; transform: translateX(4px); box-shadow: none !important; }
+body.t27 .sb-link:hover { background: var(--t-acc-soft) !important; color: var(--t-violet-ink) !important; box-shadow: none !important; }
 body.t27 .sb-link:active { transform: translateX(4px) scale(.98); }
 body.t27 .sb-link:focus-visible { outline: 2px solid var(--t-acc); outline-offset: 2px; }
 body.t27 .sb-link.is-active { background: var(--t-acc) !important; color: #fff !important; box-shadow: none !important; }
 body.t27 .sb-link.is-active::before { display: none !important; }
 body.t27 .sb-link i { transition: transform .3s var(--t-ease); }
-body.t27 .sb-link:hover i { transform: scale(1.12); }
+body.t27 .sb-link:hover i { transform: none; }
 body.t27 .sb-nav-badge {
   background: var(--t-pink-ink) !important; color: #fff !important; box-shadow: none !important;
   animation: t27pulse 2.4s var(--t-ease) infinite;
@@ -11514,8 +11514,8 @@ async function api(req) {
       var pct = s.limit > 0 ? Math.min(100, Math.round(s.used * 100 / s.limit)) : 0;
       return '<div class="ls-tile' + cls + '">'
         + '<div class="ls-tile-label">' + t.label + '</div>'
-        + '<div class="ls-tile-big">' + bigDays(s.remaining) + '</div>'
-        + '<div class="ls-tile-sub">ใช้ ' + num(s.used) + ' / ' + num(s.limit) + ' วัน</div>'
+        + '<div class="ls-tile-big">' + bigDays(s.used) + '</div>'
+        + '<div class="ls-tile-sub">' + (s.remaining < 0 ? 'เกินสิทธิ์ ' + num(-s.remaining) + ' วัน' : 'เหลือ ' + num(s.remaining) + ' / ' + num(s.limit) + ' วัน') + '</div>'
         + '<div class="ls-bar"><i style="width:' + pct + '%"></i></div>'
         + '</div>';
     }
