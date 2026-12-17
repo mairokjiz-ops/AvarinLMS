@@ -606,7 +606,7 @@ var ACTION_TABLES_MAP = {
   'audit.list': ['AuditLog', 'Users'],
   'r2.get_upload_url': ['Settings'],
   'r2.upload': ['Settings'],
-  'r2.migrate_legacy_data': ['Users', 'Expenses'],
+  'r2.migrate_legacy_data': ['Settings'],
   'stock_bill.list': ['StockBills', 'Settings', 'Users'],
   'stock_bill.get': ['StockBills', 'Users'],
   'stock_bill.create': ['StockBills', 'Settings', 'Users', 'AuditLog'],
@@ -1955,6 +1955,8 @@ function Leaves_preview(user, p) {
 async function Leaves_create(user, p) {
   Auth_requireCap(user, 'leave.create_own');
   var data = p || {};
+  _wf_assertNoBase64Attachment_(data.attachment_url);
+  _wf_assertNoBase64Attachment_(data.appointment_url);
   if (ACTIVE_LEAVE_TYPES.indexOf(data.leave_type) < 0) throw new Error('โปรดเลือกประเภทการลาที่ถูกต้อง');
   if (!data.start_date) throw new Error('โปรดระบุวันที่เริ่มลา');
   if (!data.end_date && String(data.leave_unit || '') !== 'hour') throw new Error('โปรดระบุวันที่สิ้นสุดการลา');
@@ -2055,6 +2057,8 @@ async function Leaves_create(user, p) {
 async function Leaves_update(user, p) {
   var data = p || {};
   if (!data.id) throw new Error('ระบุ id ของใบลา');
+  _wf_assertNoBase64Attachment_(data.attachment_url);
+  _wf_assertNoBase64Attachment_(data.appointment_url);
   var lv = await _leaveFresh_(data.id);
   if (!lv) throw new Error('ไม่พบใบลา');
   
@@ -3176,6 +3180,14 @@ function _wf_assertNoBase64Receipt_(receiptUrl) {
   }
 }
 
+// Same rule for leave attachments (medical certificate / appointment slip).
+function _wf_assertNoBase64Attachment_(url) {
+  if (typeof url === 'undefined' || url === null) return;
+  if (String(url).indexOf('data:') >= 0) {
+    throw new Error('อัปโหลดไฟล์แนบไม่สำเร็จ กรุณาแนบรูปใหม่อีกครั้ง');
+  }
+}
+
 async function _wf_expenseNo_() {
   return _nextDocNo_(SHEETS.EXPENSES, 'expense_no', _docPrefix_('EX'));
 }
@@ -3812,7 +3824,7 @@ async function api(req) {
       case 'audit.list':              return _ok(Audit_list(user, p));
       case 'r2.get_upload_url':       return _ok(await R2_getUploadUrl(user, p));
       case 'r2.upload':               return _ok(await R2_upload(user, p));
-      case 'r2.migrate_legacy_data':  return _ok(await R2_migrateLegacyData(user));
+      case 'r2.migrate_legacy_data':  return _ok(await R2_migrateLegacyData(user, p));
 
       case 'stock_bill.list':               return _ok(StockBills_list(user, p));
       case 'stock_bill.get':                return _ok(await StockBills_get(user, p));
@@ -3945,163 +3957,88 @@ async function R2_test(user, p) {
   };
 }
 
-async function R2_migrateLegacyData(user) {
+async function R2_migrateLegacyData(user, p) {
   if (user.role !== 'admin') {
     throw new Error('Only admin can run data migration');
   }
-
+  // Works in small batches: find ids of rows that still hold base64 (ids only, no image data),
+  // then load and move one row at a time. Loading every row at once (~100 MB) exceeded the
+  // Edge Function memory limit, so nothing was ever migrated.
+  var limit = Math.max(1, Math.min(20, Number((p && p.limit) || 5)));
   const R2_BUCKET_NAME = (Deno.env.get('R2_BUCKET_NAME') || '').trim();
-  const R2_PUBLIC_URL_PREFIX = (Deno.env.get('R2_PUBLIC_URL_PREFIX') || '').trim();
-
-  var summary = {
-    avatars_migrated: 0,
-    receipts_migrated: 0,
-    errors: []
-  };
+  const R2_PUBLIC_URL_PREFIX = (Deno.env.get('R2_PUBLIC_URL_PREFIX') || '').trim().replace(/\/$/, '');
+  var client = getS3Client();
+  var summary = { avatars_migrated: 0, receipts_migrated: 0, attachments_migrated: 0, rows_done: 0, remaining: 0, errors: [] };
 
   function base64ToBytes(base64Str) {
-    var cleanB64 = base64Str.split(',').pop() || '';
-    var binaryString = atob(cleanB64);
-    var len = binaryString.length;
-    var bytes = new Uint8Array(len);
-    for (var i = 0; i < len; i++) {
-      bytes[i] = binaryString.charCodeAt(i);
-    }
+    var binaryString = atob(base64Str.split(',').pop() || '');
+    var bytes = new Uint8Array(binaryString.length);
+    for (var i = 0; i < binaryString.length; i++) bytes[i] = binaryString.charCodeAt(i);
     return bytes;
   }
-
-  var client = getS3Client();
-
-  // 1. Migrate Users Avatars
-  try {
-    var users = await sbFetch('GET', 'Users', 'select=id,full_name,avatar', null);
-    if (Array.isArray(users)) {
-      for (var u of users) {
-        if (u.avatar && u.avatar.indexOf('data:image/') === 0) {
-          try {
-            var bytes = base64ToBytes(u.avatar);
-            var mime = u.avatar.split(';')[0].split(':')[1] || 'image/jpeg';
-            var ext = mime.split('/')[1] || 'jpg';
-            var path = `uploads/${u.id}/avatar_migrated_${Date.now()}.${ext}`;
-
-            var command = new PutObjectCommand({
-              Bucket: R2_BUCKET_NAME,
-              Key: path,
-              ContentType: mime,
-              Body: bytes
-            });
-            await client.send(command);
-
-            var newUrl = `${R2_PUBLIC_URL_PREFIX.replace(/\/$/, '')}/${path}`;
-            await sbFetch('PATCH', 'Users', `id=eq.${u.id}`, { avatar: newUrl });
-            summary.avatars_migrated++;
-          } catch (e) {
-            summary.errors.push(`User ${u.id} avatar failed: ${e.message}`);
-          }
-        }
-      }
+  async function putDataUrl(dataUrl, keyBase) {
+    var mime = dataUrl.split(';')[0].split(':')[1] || 'image/jpeg';
+    var ext = (mime.split('/')[1] || 'jpg').replace('jpeg', 'jpg');
+    var key = `uploads/legacy_migration/${keyBase}_${Date.now()}_${Math.floor(Math.random() * 1000)}.${ext}`;
+    await client.send(new PutObjectCommand({ Bucket: R2_BUCKET_NAME, Key: key, ContentType: mime, Body: base64ToBytes(dataUrl) }));
+    return `${R2_PUBLIC_URL_PREFIX}/${key}`;
+  }
+  // Converts one stored value (plain string or JSON array of strings); returns null if unchanged.
+  async function convertValue(value, keyBase, counter) {
+    if (!value || String(value).indexOf('data:') < 0) return null;
+    var isJSON = false, urls = [String(value)];
+    if (String(value).indexOf('[') === 0) {
+      try { urls = JSON.parse(value); isJSON = true; } catch (e) { urls = [String(value)]; }
     }
-  } catch (e) {
-    summary.errors.push(`Users fetch/migration failed: ${e.message}`);
+    var out = [];
+    for (var i = 0; i < urls.length; i++) {
+      var u = urls[i];
+      if (u && String(u).indexOf('data:') === 0) { out.push(await putDataUrl(u, keyBase + '_' + i)); summary[counter]++; }
+      else out.push(u);
+    }
+    return isJSON ? JSON.stringify(out) : (out[0] || '');
   }
 
-  // 2. Migrate Expenses Receipts
-  try {
-    var expenses = await sbFetch('GET', 'Expenses', 'select=id,expense_no,receipt_url', null);
-    if (Array.isArray(expenses)) {
-      for (var ex of expenses) {
-        if (!ex.receipt_url) continue;
-
-        var urls = [];
-        var isJSON = false;
-        if (ex.receipt_url.indexOf('[') === 0) {
-          try {
-            urls = JSON.parse(ex.receipt_url);
-            isJSON = true;
-          } catch (e) {
-            urls = [ex.receipt_url];
-          }
-        } else {
-          urls = [ex.receipt_url];
+  var jobs = [
+    { table: 'Users', cols: ['avatar'], counter: 'avatars_migrated' },
+    { table: 'Expenses', cols: ['receipt_url'], counter: 'receipts_migrated' },
+    { table: 'Leaves', cols: ['attachment_url', 'appointment_url'], counter: 'attachments_migrated' }
+  ];
+  var budget = limit;
+  for (var j = 0; j < jobs.length; j++) {
+    var job = jobs[j];
+    var filter = 'or=(' + job.cols.map(function (c) { return c + '.like.*data:*'; }).join(',') + ')';
+    var ids;
+    try {
+      ids = await sbFetch('GET', job.table, 'select=id&' + filter, null) || [];
+    } catch (e) {
+      summary.errors.push(`${job.table} list failed: ${e.message}`);
+      continue;
+    }
+    summary.remaining += ids.length;
+    for (var k = 0; k < ids.length && budget > 0; k++) {
+      var id = ids[k].id;
+      budget--;
+      try {
+        var rows = await sbFetch('GET', job.table, 'select=id,' + job.cols.join(',') + '&id=eq.' + encodeURIComponent(id), null);
+        var row = rows && rows[0];
+        if (!row) continue;
+        var patch = {};
+        for (var c = 0; c < job.cols.length; c++) {
+          var col = job.cols[c];
+          var nv = await convertValue(row[col], job.table.toLowerCase() + '_' + id + '_' + col, job.counter);
+          if (nv !== null) patch[col] = nv;
         }
-
-        var newUrls = [];
-        var modified = false;
-
-        for (var url of urls) {
-          if (!url) continue;
-
-          if (url.indexOf('data:image/') === 0) {
-            try {
-              var bytes = base64ToBytes(url);
-              var mime = url.split(';')[0].split(':')[1] || 'image/jpeg';
-              var ext = mime.split('/')[1] || 'jpg';
-              var path = `uploads/legacy_migration/receipt_${ex.id}_${Date.now()}_${Math.floor(Math.random() * 1000)}.${ext}`;
-
-              var command = new PutObjectCommand({
-                Bucket: R2_BUCKET_NAME,
-                Key: path,
-                ContentType: mime,
-                Body: bytes
-              });
-              await client.send(command);
-
-              var newUrl = `${R2_PUBLIC_URL_PREFIX.replace(/\/$/, '')}/${path}`;
-              newUrls.push(newUrl);
-              modified = true;
-              summary.receipts_migrated++;
-            } catch (e) {
-              summary.errors.push(`Expense ${ex.expense_no} base64 migration failed: ${e.message}`);
-              newUrls.push(url);
-            }
-          } else if (url.indexOf('/storage/v1/object/public/receipts/') >= 0) {
-            try {
-              var parts = url.split('/storage/v1/object/public/receipts/');
-              var relativePath = parts.pop();
-              if (relativePath) {
-                var fileRes = await fetch(url);
-                if (fileRes.ok) {
-                  var blobBytes = new Uint8Array(await fileRes.arrayBuffer());
-                  var mime = fileRes.headers.get('content-type') || 'image/jpeg';
-                  var path = `receipts/${decodeURIComponent(relativePath)}`;
-
-                  var command = new PutObjectCommand({
-                    Bucket: R2_BUCKET_NAME,
-                    Key: path,
-                    ContentType: mime,
-                    Body: blobBytes
-                  });
-                  await client.send(command);
-
-                  var newUrl = `${R2_PUBLIC_URL_PREFIX.replace(/\/$/, '')}/${path}`;
-                  newUrls.push(newUrl);
-                  modified = true;
-                  summary.receipts_migrated++;
-                } else {
-                  throw new Error(`Fetch failed: ${fileRes.status}`);
-                }
-              } else {
-                newUrls.push(url);
-              }
-            } catch (e) {
-              summary.errors.push(`Expense ${ex.expense_no} Supabase storage migration failed: ${e.message}`);
-              newUrls.push(url);
-            }
-          } else {
-            newUrls.push(url);
-          }
+        if (Object.keys(patch).length) {
+          await sbFetch('PATCH', job.table, 'id=eq.' + encodeURIComponent(id), patch);
+          summary.rows_done++;
+          summary.remaining--;
         }
-
-        if (modified) {
-          var receiptStr = isJSON ? JSON.stringify(newUrls) : (newUrls[0] || '');
-          await sbFetch('PATCH', 'Expenses', `id=eq.${ex.id}`, { receipt_url: receiptStr });
-        }
+      } catch (e) {
+        summary.errors.push(`${job.table} ${id} failed: ${e.message}`);
       }
     }
-  } catch (e) {
-    summary.errors.push(`Expenses fetch/migration failed: ${e.message}`);
   }
-
   return summary;
 }
 

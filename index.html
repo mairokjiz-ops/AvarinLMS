@@ -5951,14 +5951,17 @@ async function api(req) {
           if (typeof call === 'function') {
             call('r2.upload', { filename: 'scanned_document.jpg', contentType: 'image/jpeg', base64: rawBase64 })
               .then(function(res) {
-                var url = res && (res.public_url || res.url) ? (res.public_url || res.url) : rawBase64;
+                var url = res && (res.public_url || res.url);
+                if (!url) throw new Error('ไม่ได้รับลิงก์ไฟล์จากระบบ');
                 overlay.remove();
                 if (typeof onSave === 'function') onSave(url);
               })
               .catch(function(e) {
-                console.warn('R2 upload failed, using base64:', e);
-                overlay.remove();
-                if (typeof onSave === 'function') onSave(rawBase64);
+                // ไม่เก็บรูปเป็น base64 ลงฐานข้อมูลอีก ให้ผู้ใช้ลองใหม่แทน
+                console.warn('R2 upload failed:', e);
+                saveBtn.disabled = false;
+                saveBtn.innerHTML = '<i class="bi bi-check-circle-fill"></i> ยืนยันใช้งานเอกสารนี้';
+                alertError('อัปโหลดไฟล์ไม่สำเร็จ', 'ตรวจสอบอินเทอร์เน็ต แล้วกดยืนยันอีกครั้ง');
               });
           } else {
             overlay.remove();
@@ -12552,13 +12555,7 @@ async function api(req) {
     var isPendingExpenseView = (hash.split('?')[0] === '#/expenses/pending' || params.status === 'pending');
     var isAllExpenseView = (hash.split('?')[0] === '#/expenses/all');
 
-    // Auto-run legacy R2 data migration for all existing expenses in background once per session
-    if (!window._r2MigratedSession) {
-      window._r2MigratedSession = true;
-      call('r2.migrate_legacy_data', {}).then(function (res) {
-        console.log('R2 legacy data migration result:', res);
-      }).catch(function () {});
-    }
+    // (เลิกย้ายรูปเก่าอัตโนมัติทุกครั้งที่เปิดหน้า: ย้ายครบแล้ว และการเรียกซ้ำเปลืองทรัพยากร)
     var st = { q: '', status: isPendingExpenseView ? 'pending' : (params.status || ''), month: (isPendingExpenseView || isAllExpenseView) ? '' : _mkMonthKey(new Date()) };
     var pageTitle = isPendingExpenseView ? 'ใบเบิกรอดำเนินการ' : 'ระบบเบิกค่าใช้จ่าย';
     var pageSub = isPendingExpenseView ? 'รายการใบเบิกที่รอตรวจสอบและอนุมัติ' : 'จัดการและติดตามคำขอเบิกเงินสะสม/ค่าเดินทาง';
@@ -12656,7 +12653,7 @@ async function api(req) {
     }
 
     function expenseTypeOptions(selectedType) {
-      var types = ['ค่าเดินทาง', 'ค่าอาหาร', 'ค่าที่พัก', 'ค่าทางด่วน', 'ส่วนลด', 'อื่น ๆ'];
+      var types = ['ค่าเดินทาง', 'ค่าอาหาร', 'ค่าที่พัก', 'ค่าทางด่วน', 'ค่าบริการรายเดือน', 'ส่วนลด', 'อื่น ๆ'];
       return types.map(function (t) {
         var sel = (selectedType === t || (!selectedType && t === 'ค่าเดินทาง')) ? ' selected' : '';
         return '<option value="' + t + '"' + sel + '>' + t + '</option>';
@@ -13189,8 +13186,8 @@ async function api(req) {
 
       list.innerHTML = '';
 
-      var TYPES = ['ค่าเดินทาง', 'ค่าอาหาร', 'ค่าที่พัก', 'ค่าทางด่วน', 'ส่วนลด', 'อื่น ๆ'];
-      var ICONS = { 'ค่าเดินทาง': '🚗', 'ค่าอาหาร': '🍽️', 'ค่าที่พัก': '🏨', 'ค่าทางด่วน': '🛣️', 'ส่วนลด': '🏷️', 'อื่น ๆ': '📎' };
+      var TYPES = ['ค่าเดินทาง', 'ค่าอาหาร', 'ค่าที่พัก', 'ค่าทางด่วน', 'ค่าบริการรายเดือน', 'ส่วนลด', 'อื่น ๆ'];
+      var ICONS = { 'ค่าเดินทาง': '🚗', 'ค่าอาหาร': '🍽️', 'ค่าที่พัก': '🏨', 'ค่าทางด่วน': '🛣️', 'ค่าบริการรายเดือน': '📅', 'ส่วนลด': '🏷️', 'อื่น ๆ': '📎' };
 
       function typeOptions(sel) {
         return TYPES.map(function(t) {
