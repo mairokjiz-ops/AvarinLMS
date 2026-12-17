@@ -8076,6 +8076,15 @@ async function api(req) {
         $('#lv-list').innerHTML = html;
         $('#lv-pager').innerHTML = pagerHtml(r);
         wirePager(r, function (n) { st.page = n; load(); });
+        // ตัวเลขบนเมนู "งานรอดำเนินการ" รีเฟรชได้แค่นาทีละครั้ง — ถ้าเพิ่งมีคนอนุมัติไป เมนูยังโชว์เลขเก่า
+        // ทั้งที่รายการว่างแล้ว จึงใช้ยอดจากรายการนี้ (ไม่มีตัวกรอง = นับเงื่อนไขเดียวกับ badge) อัปเดตเมนูทันที
+        if (scope === 'pending_action' && !st.q && !st.status && !st.leave_type && Store) {
+          var total = Number(r.total || 0);
+          if (Store._pendingLeavesCount !== total) {
+            Store._pendingLeavesCount = total;
+            var nav = $('.sb-nav'); if (nav) nav.innerHTML = sidebarNavHtml();
+          }
+        }
       }).catch(function (e) { Spinner.hide(); alertError('ผิดพลาด', e.message); });
     }
     function wireToolbar() {
