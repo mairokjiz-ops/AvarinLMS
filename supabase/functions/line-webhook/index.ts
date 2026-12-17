@@ -4,7 +4,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { S3Client, PutObjectCommand } from "https://esm.sh/@aws-sdk/client-s3@3.515.0"
-import { portal27, quota27, status27, theme27 } from "./flex27.ts"
+import { portal27, quota27, status27, theme27, leaveStep27, expenseStep27, confirm27, done27, cancelled27, leaveApprovals27, expenseApprovals27, COM27_API, com27Rank, commissionMine27, commissionAll27 } from "./flex27.ts"
 
 // === ENVIRONMENT VARIABLES ===
 const DENO_SUPABASE_URL = Deno.env.get('SUPABASE_URL') || '';
@@ -3089,6 +3089,36 @@ function _LINE_verifySignature_(e, channelSecret) {
   }
 }
 
+// ค่าคอมหน้าร้าน 2027: ข้อมูลและสูตรเดียวกับหน้าเว็บ (#/commission-special)
+// scope: 'me' = ของตัวเอง, 'all' = ทุกคน (admin/approver) · monthStr: 'YYYY-MM' หรือว่าง = เดือนนี้
+async function LINE_commission27_(user: any, scope: string, monthStr?: string) {
+  var now = new Date(Date.now() + 7 * 3600 * 1000);
+  var cy = now.getUTCFullYear(), cm = now.getUTCMonth() + 1;
+  var y = cy, m = cm;
+  var mm = /^(\d{4})-(\d{2})$/.exec(String(monthStr || ''));
+  if (mm) { y = Number(mm[1]); m = Number(mm[2]); }
+  if (y * 12 + m > cy * 12 + cm) { y = cy; m = cm; }
+  var ranked: any[] = [], error = false;
+  try {
+    var res = await fetch(COM27_API + '/api/storefront-sales/commission-items?year=' + y + '&month=' + m);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    var data = await res.json();
+    if (data && data.success === false) throw new Error(data.message || 'failed');
+    ranked = com27Rank(data || {});
+  } catch (e) { error = true; console.error('commission fetch failed', e); }
+  var base = { y: y, m: m, isCurrent: y === cy && m === cm, ranked: ranked, error: error, webUrl: LINE_getWebhookUrl() };
+  if (scope === 'all') return commissionAll27(base);
+  var full = String(user.full_name || '').trim(), nick = String(user.nickname || '').trim();
+  return commissionMine27(Object.assign(base, {
+    me: full || user.username,
+    matchFn: function (o) {
+      var on = String(o.officerName || '').trim();
+      if (on && full && (full.indexOf(on) >= 0 || on.indexOf(full) >= 0)) return true;
+      return !!(nick && o.nickName && String(o.nickName).trim() === nick);
+    }
+  }));
+}
+
 async function LINE_buildAllCommissionSummaryFlex_(monthStr: string) {
   var month = monthStr || new Date().toISOString().substring(0, 7);
   var parts = month.split('-');
@@ -3442,9 +3472,7 @@ async function _LINE_handleTextMessage_(event, replyToken, lineUserId) {
     var lowerTxt = txt.toLowerCase();
     if (lowerTxt === 'คอมรวม' || lowerTxt === 'commrwm' || lowerTxt === 'comm รวม') {
       if (user.role === 'admin' || user.role === 'approver') {
-        var monthStr2 = new Date().toISOString().substring(0, 7);
-        var summaryFlex = await LINE_buildAllCommissionSummaryFlex_(monthStr2);
-        await LINE_replyMessage_(replyToken, [summaryFlex]);
+        await LINE_replyMessage_(replyToken, [await LINE_commission27_(user, 'all')]);
       } else {
         await LINE_replyTextMessage_(replyToken, '⚠️ สิทธิ์นี้สำหรับ Admin/HR เท่านั้นครับ');
       }
@@ -3452,9 +3480,7 @@ async function _LINE_handleTextMessage_(event, replyToken, lineUserId) {
     }
 
     if (lowerTxt.indexOf('ค่าคอม') >= 0 || lowerTxt.indexOf('โบนัส') >= 0 || lowerTxt.indexOf('commission') >= 0) {
-      var monthStr = new Date().toISOString().substring(0, 7);
-      var commFlex = await LINE_buildSpecialCommissionFlex_(user, monthStr);
-      await LINE_replyMessage_(replyToken, [commFlex]);
+      await LINE_replyMessage_(replyToken, [await LINE_commission27_(user, 'me')]);
       return;
     }
 
@@ -3471,7 +3497,7 @@ async function _LINE_handleTextMessage_(event, replyToken, lineUserId) {
         state.amount = amount;
         state.step = 'expense_enter_description';
         await _LINE_saveState_(lineUserId, state);
-        await LINE_replyTextMessage_(replyToken, "✍️ พิมพ์รายละเอียดค่าใช้จ่าย เช่น ค่ารถไปประชุม / ค่าอาหารระหว่างออกงาน");
+        await LINE_replyMessage_(replyToken, [expenseStep27(state, LINE_fmt27_())]);
         return;
       }
 
@@ -3483,7 +3509,7 @@ async function _LINE_handleTextMessage_(event, replyToken, lineUserId) {
         state.description = txt;
         state.step = 'expense_enter_receipt';
         await _LINE_saveState_(lineUserId, state);
-        await LINE_replyTextMessage_(replyToken, "📷 ส่งรูปใบเสร็จเป็นภาพถ่ายได้เลย หรือพิมพ์ 'ข้าม' เพื่อไม่แนบใบเสร็จ");
+        await LINE_replyMessage_(replyToken, [expenseStep27(state, LINE_fmt27_())]);
         return;
       }
 
@@ -3632,6 +3658,9 @@ async function _LINE_handlePostbackEvent_(event, replyToken, lineUserId) {
   if (action === 'portal') {
     var portalFlex = LINE_buildPortalFlexForUser_(user);
     await LINE_replyMessage_(replyToken, [portalFlex]);
+  } else if (action === 'comm_month') {
+    var wantAll = params.scope === 'all' && (user.role === 'admin' || user.role === 'approver');
+    await LINE_replyMessage_(replyToken, [await LINE_commission27_(user, wantAll ? 'all' : 'me', params.m)]);
   } else if (action === 'expense_start') {
     await _LINE_startExpenseFlow_(replyToken, lineUserId);
   } else if (action === 'expense_my_list') {
@@ -3650,8 +3679,7 @@ async function _LINE_handlePostbackEvent_(event, replyToken, lineUserId) {
     state.step = 'expense_select_company';
     state.expense_type = params.type || 'other';
     await _LINE_saveState_(lineUserId, state);
-    var selectCompanyFlex = LINE_buildExpenseCompanySelectFlex_();
-    await LINE_replyMessage_(replyToken, [selectCompanyFlex]);
+    await LINE_replyMessage_(replyToken, [expenseStep27(state, LINE_fmt27_())]);
   } else if (action === 'expense_select_company') {
     var state = await _LINE_getState_(lineUserId);
     if (!state || state.step !== 'expense_select_company') {
@@ -3662,8 +3690,7 @@ async function _LINE_handlePostbackEvent_(event, replyToken, lineUserId) {
     state.step = 'expense_select_date';
     state.company = params.company;
     await _LINE_saveState_(lineUserId, state);
-    var startExpensePicker = LINE_buildExpenseDatePickerFlex_("ขั้นตอนที่ 3: เลือกวันที่จ่าย", "action=expense_select_date", "📅 เลือกวันที่จ่าย");
-    await LINE_replyMessage_(replyToken, [startExpensePicker]);
+    await LINE_replyMessage_(replyToken, [expenseStep27(state, LINE_fmt27_())]);
   } else if (action === 'expense_select_date') {
     var selectedExpenseDate = event.postback.params && event.postback.params.date;
     var state = await _LINE_getState_(lineUserId);
@@ -3675,10 +3702,10 @@ async function _LINE_handlePostbackEvent_(event, replyToken, lineUserId) {
     state.step = 'expense_enter_amount';
     state.expense_date = selectedExpenseDate;
     await _LINE_saveState_(lineUserId, state);
-    await LINE_replyTextMessage_(replyToken, "💵 พิมพ์จำนวนเงินที่จ่ายไป เช่น 350 หรือ 1250.50");
+    await LINE_replyMessage_(replyToken, [expenseStep27(state, LINE_fmt27_())]);
   } else if (action === 'expense_cancel') {
     await _LINE_clearState_(lineUserId);
-    await LINE_replyTextMessage_(replyToken, "❌ ยกเลิกการเบิกค่าใช้จ่ายเรียบร้อยแล้ว");
+    await LINE_replyMessage_(replyToken, [cancelled27('เบิกค่าใช้จ่าย', 'action=expense_start')]);
   } else if (action === 'expense_confirm_yes') {
     var state = await _LINE_getState_(lineUserId);
     if (!state || state.step !== 'expense_confirm') {
@@ -3792,8 +3819,7 @@ async function _LINE_handlePostbackEvent_(event, replyToken, lineUserId) {
     var state = { step: 'select_unit', leave_type: type };
     await _LINE_saveState_(lineUserId, state);
     
-    var unitFlex = LINE_buildLeaveUnitSelectFlex_();
-    await LINE_replyMessage_(replyToken, [unitFlex]);
+    await LINE_replyMessage_(replyToken, [leaveStep27(state, LINE_fmt27_())]);
   } else if (action === 'submit_select_unit') {
     var unit = params.unit;
     var state = await _LINE_getState_(lineUserId);
@@ -3806,9 +3832,7 @@ async function _LINE_handlePostbackEvent_(event, replyToken, lineUserId) {
     state.step = 'select_start_date';
     await _LINE_saveState_(lineUserId, state);
     
-    var title = unit === 'hour' ? "ขั้นตอนที่ 3: เลือกวันที่ต้องการลา" : "ขั้นตอนที่ 3: เลือกวันเริ่มลา";
-    var startPickerFlex = LINE_buildDatePickerFlex_(title, "action=submit_select_start_date", "📅 เลือกวันที่");
-    await LINE_replyMessage_(replyToken, [startPickerFlex]);
+    await LINE_replyMessage_(replyToken, [leaveStep27(state, LINE_fmt27_())]);
   } else if (action === 'submit_select_start_date') {
     var selectedDate = event.postback.params && event.postback.params.date;
     var state = await _LINE_getState_(lineUserId);
@@ -3824,14 +3848,12 @@ async function _LINE_handlePostbackEvent_(event, replyToken, lineUserId) {
       state.step = 'select_start_time';
       await _LINE_saveState_(lineUserId, state);
       
-      var timePickerFlex = LINE_buildTimePickerFlex_("ขั้นตอนที่ 4: เลือกเวลาเริ่มลา", "action=submit_select_start_time", "⏱️ เลือกเวลาเริ่มลา");
-      await LINE_replyMessage_(replyToken, [timePickerFlex]);
+      await LINE_replyMessage_(replyToken, [leaveStep27(state, LINE_fmt27_())]);
     } else {
       state.step = 'select_end_date';
       await _LINE_saveState_(lineUserId, state);
       
-      var endPickerFlex = LINE_buildDatePickerFlex_("ขั้นตอนที่ 4: เลือกวันสิ้นสุดการลา", "action=submit_select_end_date", "📅 เลือกวันสิ้นสุดการลา");
-      await LINE_replyMessage_(replyToken, [endPickerFlex]);
+      await LINE_replyMessage_(replyToken, [leaveStep27(state, LINE_fmt27_())]);
     }
   } else if (action === 'submit_select_end_date') {
     var selectedDate = event.postback.params && event.postback.params.date;
@@ -3853,7 +3875,7 @@ async function _LINE_handlePostbackEvent_(event, replyToken, lineUserId) {
     state.end_date = selectedDate;
     await _LINE_saveState_(lineUserId, state);
     
-    await LINE_replyTextMessage_(replyToken, "✍️ ขั้นตอนสุดท้าย: โปรดพิมพ์เหตุผลในการลาส่งกลับมาในแชตนี้ได้เลยครับ (เช่น เป็นไข้สูงปวดศีรษะ, ไปทำธุระต่างจังหวัด)");
+    await LINE_replyMessage_(replyToken, [leaveStep27(state, LINE_fmt27_())]);
   } else if (action === 'submit_select_start_time') {
     var selectedTime = event.postback.params && event.postback.params.time;
     var state = await _LINE_getState_(lineUserId);
@@ -3866,8 +3888,7 @@ async function _LINE_handlePostbackEvent_(event, replyToken, lineUserId) {
     state.step = 'select_end_time';
     await _LINE_saveState_(lineUserId, state);
     
-    var timePickerFlex = LINE_buildTimePickerFlex_("ขั้นตอนที่ 5: เลือกเวลาสิ้นสุดการลา", "action=submit_select_end_time", "⏱️ เลือกเวลาสิ้นสุดการลา");
-    await LINE_replyMessage_(replyToken, [timePickerFlex]);
+    await LINE_replyMessage_(replyToken, [leaveStep27(state, LINE_fmt27_())]);
   } else if (action === 'submit_select_end_time') {
     var selectedTime = event.postback.params && event.postback.params.time;
     var state = await _LINE_getState_(lineUserId);
@@ -3889,7 +3910,7 @@ async function _LINE_handlePostbackEvent_(event, replyToken, lineUserId) {
     state.step = 'enter_reason';
     await _LINE_saveState_(lineUserId, state);
     
-    await LINE_replyTextMessage_(replyToken, "✍️ ขั้นตอนสุดท้าย: โปรดพิมพ์เหตุผลในการลาส่งกลับมาในแชตนี้ได้เลยครับ (เช่น ทำธุระส่วนตัว, ไปพบแพทย์)");
+    await LINE_replyMessage_(replyToken, [leaveStep27(state, LINE_fmt27_())]);
   } else if (action === 'submit_confirm_yes') {
     var state = await _LINE_getState_(lineUserId);
     if (!state || state.step !== 'confirm') {
@@ -3918,7 +3939,7 @@ async function _LINE_handlePostbackEvent_(event, replyToken, lineUserId) {
     }
   } else if (action === 'submit_cancel') {
     await _LINE_clearState_(lineUserId);
-    await LINE_replyTextMessage_(replyToken, "❌ ยกเลิกการยื่นใบลาเรียบร้อยแล้ว");
+    await LINE_replyMessage_(replyToken, [cancelled27('ยื่นใบลา', 'action=submit_leave_start')]);
   }
 }
 
@@ -4164,6 +4185,7 @@ function LINE_buildPortalFlexForUser_(user) {
     subtitle: [user.position, user.department].filter(Boolean).join(' · '),
     webUrl: LINE_getWebhookUrl(),
     isManager: isManager,
+    canCommAll: user.role === 'admin' || user.role === 'approver',
     canSchedule: !!(user && targetBranches.indexOf(user.branch) >= 0),
     can: function (caps) { return String(caps).split('|').some(function (c) { return hasCap_(user.role, c); }); }
   });
@@ -4366,157 +4388,18 @@ function LINE_buildLeaveStatusFlex_(user, lv) {
  * Flex Message รายการใบลาค้างอนุมัติสำหรับผู้บริหาร (สูงสุด 5 ใบ)
  */
 function LINE_buildPendingLeavesFlex_(user, pendingLeaves) {
-  var bubbles = pendingLeaves.map(function (lv) {
-    var typeLabel = LEAVE_TYPE_LABEL[lv.leave_type] || lv.leave_type;
-    var durationText = _leaveDurationLabel_(lv);
-    var requesterName = lv.requester ? lv.requester.full_name : "พนักงาน";
-    
-    function toThaiDate(iso) {
-      if (!iso) return '-';
-      var d = new Date(String(iso).substring(0, 10) + 'T00:00:00');
-      if (isNaN(d.getTime())) return String(iso);
-      var day = d.getDate();
-      var month = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'][d.getMonth()];
-      var year  = d.getFullYear() + 543;
-      return day + ' ' + month + ' ' + year;
-    }
-
-    var dateText = (lv.start_date === lv.end_date) 
-      ? toThaiDate(lv.start_date)
-      : toThaiDate(lv.start_date) + " - " + toThaiDate(lv.end_date);
-    if (String(lv.leave_unit || '') === 'hour' && lv.start_time && lv.end_time) {
-      dateText += " (" + lv.start_time + " - " + lv.end_time + ")";
-    }
-
-    var webUrl = LINE_getWebhookUrl() + "#/leaves/" + lv.id;
-
+  var f = LINE_fmt27_();
+  var items = pendingLeaves.map(function (lv) {
+    var dateText = (lv.start_date === lv.end_date) ? f.date(lv.start_date) : f.date(lv.start_date) + ' – ' + f.date(lv.end_date);
+    if (String(lv.leave_unit || '') === 'hour' && lv.start_time && lv.end_time) dateText += ' (' + lv.start_time + ' – ' + lv.end_time + ')';
+    var r = lv.requester || {};
     return {
-      type: "bubble",
-      size: "mega",
-      header: {
-        type: "box",
-        layout: "vertical",
-        backgroundColor: "#b45309",
-        paddingAll: "16px",
-        contents: [
-          { type: "text", text: "รอการพิจารณาอนุมัติ", color: "#fde68a", size: "xs", weight: "bold" },
-          { type: "text", text: "ผู้ยื่น: " + requesterName, color: "#ffffff", size: "md", weight: "bold", margin: "xs" }
-        ]
-      },
-      body: {
-        type: "box",
-        layout: "vertical",
-        paddingAll: "16px",
-        spacing: "sm",
-        contents: [
-          {
-            type: "box",
-            layout: "horizontal",
-            contents: [
-              { type: "text", text: "ประเภท", size: "xs", color: "#64748b", flex: 3 },
-              { type: "text", text: typeLabel, size: "xs", color: "#1e293b", flex: 5, weight: "bold" }
-            ]
-          },
-          {
-            type: "box",
-            layout: "horizontal",
-            contents: [
-              { type: "text", text: "วันที่ลา", size: "xs", color: "#64748b", flex: 3 },
-              { type: "text", text: dateText, size: "xs", color: "#1e293b", flex: 5 }
-            ]
-          },
-          {
-            type: "box",
-            layout: "horizontal",
-            contents: [
-              { type: "text", text: "จำนวน", size: "xs", color: "#64748b", flex: 3 },
-              { type: "text", text: durationText, size: "xs", flex: 5, weight: "bold", color: "#d97706" }
-            ]
-          },
-          {
-            type: "box",
-            layout: "horizontal",
-            contents: [
-              { type: "text", text: "เหตุผล", size: "xs", color: "#64748b", flex: 3 },
-              { type: "text", text: lv.reason || "-", size: "xs", color: "#1e293b", flex: 5, wrap: true }
-            ]
-          },
-          { type: "separator", margin: "md" },
-          {
-            type: "button",
-            style: "primary",
-            color: "#10b981",
-            height: "sm",
-            action: { type: "postback", label: "✅ อนุมัติใบลา", data: "action=leave_decision&id=" + lv.id + "&decision=approved" }
-          },
-          {
-            type: "button",
-            style: "primary",
-            color: "#ef4444",
-            height: "sm",
-            margin: "sm",
-            action: { type: "postback", label: "❌ ไม่อนุมัติ", data: "action=leave_decision&id=" + lv.id + "&decision=rejected" }
-          },
-          {
-            type: "button",
-            style: "secondary",
-            color: "#f1f5f9",
-            height: "sm",
-            margin: "sm",
-            action: { type: "uri", label: "📝 ดำเนินการบนเว็บพอร์ทัล", uri: webUrl }
-          }
-        ]
-      }
+      id: lv.id, name: r.full_name || 'พนักงาน', sub: [r.position, r.branch].filter(Boolean).join(' · ') || undefined,
+      typeKey: lv.leave_type, typeLabel: f.leaveType(lv.leave_type), duration: _leaveDurationLabel_(lv),
+      dateText: dateText, reason: lv.reason || '-'
     };
   });
-
-  // ใส่หน้าสรุปปิดท้าย Carousel เพื่อเปิดทางให้กลับหน้าหลักได้ง่าย
-  bubbles.push({
-    type: "bubble",
-    size: "mega",
-    header: {
-      type: "box",
-      layout: "vertical",
-      backgroundColor: "#0f172a",
-      paddingAll: "16px",
-      contents: [
-        { type: "text", text: "การดำเนินการ", color: "#64748b", size: "xs", weight: "bold" },
-        { type: "text", text: "การพิจารณาใบลา", color: "#ffffff", size: "md", weight: "bold", margin: "xs" }
-      ]
-    },
-    body: {
-      type: "box",
-      layout: "vertical",
-      paddingAll: "20px",
-      spacing: "md",
-      contents: [
-        {
-          type: "text",
-          text: "หากต้องการตรวจสอบใบลาค้างทั้งหมด หรือประวัติการจัดการย้อนหลัง กรุณาเปิดใช้งานจากหน้าเว็บพอร์ทัลหลัก",
-          wrap: true,
-          size: "sm",
-          color: "#475569",
-          align: "center"
-        },
-        {
-          type: "button",
-          style: "primary",
-          color: "#4f46e5",
-          height: "sm",
-          action: { type: "postback", label: "📱 กลับหน้าพอร์ทัล LINE", data: "action=portal" }
-        }
-      ]
-    }
-  });
-
-  return {
-    type: "flex",
-    altText: "รายการใบลาค้างอนุมัติในระบบ",
-    contents: {
-      type: "carousel",
-      contents: bubbles
-    }
-  };
+  return leaveApprovals27(items, LINE_getWebhookUrl());
 }
 
 /**
@@ -4630,6 +4513,26 @@ async function _LINE_clearState_(lineUserId) {
   }
 }
 
+// ตัวช่วยจัดรูปแบบสำหรับการ์ด 2027 (flex27.ts)
+function LINE_fmt27_(user?: any) {
+  var today = new Date(Date.now() + 7 * 3600 * 1000).toISOString().substring(0, 10);
+  var quota = {};
+  if (user && user.id) {
+    try {
+      var st = _leaveStats_(user.id, cfg_fiscalYear_(cfg_now_()));
+      Object.keys(st.items || {}).forEach(function (k) { quota[k] = { remaining: st.items[k].remaining, limit: st.items[k].limit }; });
+    } catch (e) {}
+  }
+  return {
+    today: today,
+    quota: quota,
+    date: _LINE_formatThaiDate_,
+    leaveType: function (k) { return LEAVE_TYPE_LABEL[k] || k; },
+    expenseType: _LINE_getExpenseTypeLabel_,
+    money: function (n) { return Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  };
+}
+
 function _LINE_getExpenseTypeLabel_(type) {
   var map = {
     travel: "ค่าเดินทาง",
@@ -4654,42 +4557,7 @@ function _LINE_formatThaiDate_(iso) {
 async function _LINE_startExpenseFlow_(replyToken, lineUserId) {
   var state = { step: 'expense_select_type' };
   await _LINE_saveState_(lineUserId, state);
-
-  var flex = {
-    type: "flex",
-    altText: "เบิกค่าใช้จ่าย - เลือกประเภท",
-    contents: {
-      type: "bubble",
-      size: "mega",
-      header: {
-        type: "box",
-        layout: "vertical",
-        backgroundColor: "#0f766e",
-        paddingAll: "20px",
-        contents: [
-          { type: "text", text: "EXPENSE REQUEST", color: "#99f6e4", size: "xs", weight: "bold" },
-          { type: "text", text: "ขั้นตอนที่ 1: เลือกประเภทค่าใช้จ่าย", color: "#ffffff", size: "md", weight: "bold", margin: "xs" }
-        ]
-      },
-      body: {
-        type: "box",
-        layout: "vertical",
-        paddingAll: "20px",
-        spacing: "sm",
-        contents: [
-          { type: "button", style: "primary", color: "#0891b2", height: "sm", action: { type: "postback", label: "🚕 ค่าเดินทาง", data: "action=expense_select_type&type=travel" } },
-          { type: "button", style: "primary", color: "#14b8a6", height: "sm", action: { type: "postback", label: "🍱 ค่าอาหาร", data: "action=expense_select_type&type=meal" } },
-          { type: "button", style: "primary", color: "#10b981", height: "sm", action: { type: "postback", label: "🏨 ค่าที่พัก", data: "action=expense_select_type&type=lodging" } },
-          { type: "button", style: "primary", color: "#06b6d4", height: "sm", action: { type: "postback", label: "🧾 ค่าวัสดุ/อุปกรณ์", data: "action=expense_select_type&type=office" } },
-          { type: "button", style: "secondary", color: "#f3f4f6", height: "sm", action: { type: "postback", label: "📝 อื่นๆ", data: "action=expense_select_type&type=other" } },
-          { type: "separator", margin: "md" },
-          { type: "button", style: "secondary", color: "#f3f4f6", height: "sm", action: { type: "postback", label: "❌ ยกเลิก", data: "action=expense_cancel" } }
-        ]
-      }
-    }
-  };
-
-  await LINE_replyMessage_(replyToken, [flex]);
+  await LINE_replyMessage_(replyToken, [expenseStep27(state, LINE_fmt27_())]);
 }
 
 function LINE_buildExpenseDatePickerFlex_(title, postbackData, btnLabel) {
@@ -4783,137 +4651,39 @@ function LINE_buildExpenseCompanySelectFlex_() {
 }
 
 function LINE_buildExpenseConfirmFlex_(user, state) {
+  var f = LINE_fmt27_();
   var receiptCount = 0;
   if (state.receipt_url) {
-    if (state.receipt_url.indexOf('[') === 0) {
-      try {
-        var urls = JSON.parse(state.receipt_url);
-        receiptCount = urls.length;
-      } catch (e) {
-        receiptCount = 1;
-      }
-    } else {
-      receiptCount = 1;
-    }
+    try { receiptCount = String(state.receipt_url).indexOf('[') === 0 ? JSON.parse(state.receipt_url).length : 1; } catch (e) { receiptCount = 1; }
   }
-  var receiptText = "ไม่แนบ";
-  if (receiptCount > 0) {
-    receiptText = "อัปโหลดแล้ว (" + receiptCount + "/4 รูป)";
-  }
-
-  var bubble = {
-    type: "bubble",
-    size: "mega",
-    header: {
-      type: "box",
-      layout: "vertical",
-      backgroundColor: "#0f172a",
-      paddingAll: "20px",
-      contents: [
-        { type: "text", text: "CONFIRM EXPENSE", color: "#38bdf8", size: "xs", weight: "bold" },
-        { type: "text", text: "โปรดตรวจสอบข้อมูลก่อนบันทึก", color: "#ffffff", size: "md", weight: "bold", margin: "xs" }
-      ]
-    },
-    body: {
-      type: "box",
-      layout: "vertical",
-      paddingAll: "20px",
-      spacing: "sm",
-      contents: [
-        {
-          type: "box",
-          layout: "vertical",
-          spacing: "xs",
-          backgroundColor: "#f8fafc",
-          paddingAll: "14px",
-          cornerRadius: "8px",
-          contents: [
-            { type: "text", text: "📂 ประเภท: " + (_LINE_getExpenseTypeLabel_(state.expense_type)), size: "xs", color: "#334155", wrap: true },
-            { type: "text", text: "🏢 บริษัท: " + (state.company || '-'), size: "xs", color: "#334155", wrap: true, margin: "xs" },
-            { type: "text", text: "📅 วันที่จ่าย: " + _LINE_formatThaiDate_(state.expense_date), size: "xs", color: "#334155", wrap: true, margin: "xs" },
-            { type: "text", text: "💰 ยอดเงิน: " + Number(state.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " บาท", size: "xs", color: "#0d9488", wrap: true, weight: "bold", margin: "xs" },
-            { type: "text", text: "📝 รายละเอียด: " + String(state.description || '-'), size: "xs", color: "#334155", wrap: true, margin: "xs" },
-            { type: "text", text: "🖼️ เอกสาร/ใบเสร็จ: " + receiptText, size: "xs", color: "#334155", wrap: true, margin: "xs" }
-          ]
-        },
-        { type: "separator", margin: "md" },
-        {
-          type: "box",
-          layout: "vertical",
-          spacing: "sm",
-          contents: [
-            { type: "button", style: "primary", color: "#10b981", height: "sm", action: { type: "postback", label: "✅ ยืนยันบันทึก", data: "action=expense_confirm_yes" } },
-            { type: "button", style: "secondary", color: "#f1f5f9", height: "sm", action: { type: "postback", label: "❌ ยกเลิก", data: "action=expense_cancel" } }
-          ]
-        }
-      ]
-    }
-  };
-  return {
-    type: "flex",
-    altText: "โปรดยืนยันรายการเบิกค่าใช้จ่าย",
-    contents: bubble
-  };
+  return confirm27({
+    flow: 'เบิกค่าใช้จ่าย', title: f.expenseType(state.expense_type),
+    big: { label: 'ยอดเบิก', value: f.money(state.amount), unit: 'บาท', tone: 'blue' },
+    rows: [
+      ['บริษัท', String(state.company || '-').replace(/^บริษัท\s*/, '').replace(/\s*จำกัด$/, '')],
+      ['วันที่จ่าย', f.date(state.expense_date)],
+      ['รายละเอียด', state.description || '-'],
+      ['ใบเสร็จ', receiptCount > 0 ? receiptCount + ' รูป' : 'ไม่แนบ']
+    ],
+    confirmLabel: 'ยืนยันส่งใบเบิก', confirmData: 'action=expense_confirm_yes', cancelData: 'action=expense_cancel'
+  });
 }
 
 function LINE_buildExpenseSuccessFlex_(user, ex) {
-  var company = '';
-  var cleanDesc = ex.description || '';
+  var f = LINE_fmt27_();
+  var company = '', cleanDesc = ex.description || '';
   if (cleanDesc.indexOf('[') === 0 && cleanDesc.indexOf(']') > 0) {
     var parts = cleanDesc.split(']');
     company = parts[0].substring(1);
     cleanDesc = parts.slice(1).join(']').trim();
   }
-
-  var bubble = {
-    type: "bubble",
-    size: "mega",
-    header: {
-      type: "box",
-      layout: "vertical",
-      backgroundColor: "#065f46",
-      paddingAll: "20px",
-      contents: [
-        { type: "text", text: "บันทึกค่าใช้จ่ายแล้ว", color: "#34d399", size: "xs", weight: "bold" },
-        { type: "text", text: "ส่งเข้าระบบเรียบร้อย! 🎉", color: "#ffffff", size: "md", weight: "bold", margin: "xs" }
-      ]
-    },
-    body: {
-      type: "box",
-      layout: "vertical",
-      paddingAll: "20px",
-      spacing: "sm",
-      contents: [
-        {
-          type: "box",
-          layout: "vertical",
-          backgroundColor: "#f0fdf4",
-          paddingAll: "14px",
-          cornerRadius: "10px",
-          contents: [
-            { type: "text", text: "📝 เลขที่ใบเบิก: " + ex.expense_no, size: "xs", color: "#065f46", weight: "bold" },
-            { type: "text", text: "🏢 บริษัท: " + (company || '-'), size: "xs", color: "#047857", margin: "xs" },
-            { type: "text", text: "📂 ประเภท: " + (ex.expense_type || '-'), size: "xs", color: "#047857", margin: "xs" },
-            { type: "text", text: "💰 ยอดเงิน: " + Number(ex.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " บาท", size: "xs", color: "#065f46", wrap: true, weight: "bold", margin: "xs" },
-            { type: "text", text: "🔑 สถานะ: " + (ex.status_label || ex.status || '-'), size: "xs", color: "#047857", margin: "xs" }
-          ]
-        },
-        {
-          type: "button",
-          style: "primary",
-          color: "#10b981",
-          height: "sm",
-          margin: "sm",
-          action: { type: "postback", label: "📱 กลับหน้าพอร์ทัลหลัก", data: "action=portal" }
-        }
-      ]
-    }
-  };
-  return {
-    type: "flex",
-    altText: "บันทึกค่าใช้จ่ายเรียบร้อยแล้ว",
-    contents: bubble
-  };
+  return done27({
+    flow: 'เบิกค่าใช้จ่าย', title: 'ส่งใบเบิกแล้ว',
+    docNo: ex.expense_no, statusLabel: ex.status_label || 'รออนุมัติ',
+    rows: [['ยอดเงิน', f.money(ex.amount) + ' บาท'], ['บริษัท', company.replace(/^บริษัท\s*/, '').replace(/\s*จำกัด$/, '') || '-'], ['รายละเอียด', cleanDesc || '-']],
+    note: 'ใบเบิกส่งถึงผู้อนุมัติแล้ว',
+    nextLabel: 'รายการเบิกของฉัน', nextData: 'action=expense_my_list'
+  });
 }
 
 function LINE_buildExpenseListText_(items) {
@@ -4925,100 +4695,18 @@ function LINE_buildExpenseListText_(items) {
 }
 
 function LINE_buildExpensePendingFlex_(user, items) {
-  var rows = (items || []).slice(0, 5).map(function (ex) {
-    return {
-      type: "box",
-      layout: "vertical",
-      spacing: "xs",
-      margin: "md",
-      contents: [
-        { type: "text", text: ex.expense_no + " · " + (ex.requester ? ex.requester.full_name : '-') , size: "sm", weight: "bold", wrap: true },
-        { type: "text", text: (ex.expense_type || '-') + " · " + Number(ex.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " บาท", size: "xs", color: "#334155", wrap: true },
-        { type: "text", text: "สถานะ: " + (ex.status_label || ex.status || '-'), size: "xs", color: "#64748b", wrap: true },
-        {
-          type: "box",
-          layout: "horizontal",
-          spacing: "sm",
-          margin: "xs",
-          contents: [
-            { type: "button", style: "primary", color: "#10b981", height: "sm", action: { type: "postback", label: "✅ อนุมัติ", data: "action=expense_decision&id=" + encodeURIComponent(ex.id) + "&decision=approved" } },
-            { type: "button", style: "secondary", color: "#fee2e2", height: "sm", action: { type: "postback", label: "❌ ไม่อนุมัติ", data: "action=expense_decision&id=" + encodeURIComponent(ex.id) + "&decision=rejected" } }
-          ]
-        }
-      ]
-    };
+  var f = LINE_fmt27_();
+  var list = (items || []).slice(0, 10).map(function (ex) {
+    var desc = String(ex.description || '').replace(/^\[[^\]]*\]\s*/, '');
+    return { id: ex.id, docNo: ex.expense_no, name: ex.requester ? ex.requester.full_name : '-', typeLabel: (['travel', 'meal', 'lodging', 'office', 'other'].indexOf(ex.expense_type) >= 0 ? f.expenseType(ex.expense_type) : (ex.expense_type || 'ค่าใช้จ่าย')), amount: ex.amount, desc: desc || '-' };
   });
-
-  return {
-    type: "flex",
-    altText: "รายการค่าใช้จ่ายรออนุมัติ",
-    contents: {
-      type: "bubble",
-      size: "mega",
-      header: {
-        type: "box",
-        layout: "vertical",
-        backgroundColor: "#0f172a",
-        paddingAll: "20px",
-        contents: [
-          { type: "text", text: "EXPENSE APPROVAL", color: "#38bdf8", size: "xs", weight: "bold" },
-          { type: "text", text: "รายการค่าใช้จ่ายรออนุมัติ", color: "#ffffff", size: "md", weight: "bold", margin: "xs" }
-        ]
-      },
-      body: {
-        type: "box",
-        layout: "vertical",
-        paddingAll: "20px",
-        spacing: "sm",
-        contents: rows.length ? rows : [
-          { type: "text", text: "✅ ไม่มีรายการรออนุมัติ", size: "sm", color: "#64748b", wrap: true }
-        ]
-      }
-    }
-  };
+  return expenseApprovals27(list, f, LINE_getWebhookUrl());
 }
 
 async function _LINE_startLeaveFlow_(replyToken, lineUserId, user) {
   var state = { step: 'select_type' };
   await _LINE_saveState_(lineUserId, state);
-  
-  var buttons = [
-    { type: "button", style: "primary", color: "#ef4444", height: "sm", action: { type: "postback", label: "🤒 ลาป่วย (Sick Leave)", data: "action=submit_select_type&type=sick" } },
-    { type: "button", style: "primary", color: "#f59e0b", height: "sm", action: { type: "postback", label: "💼 ลากิจส่วนตัว (Personal)", data: "action=submit_select_type&type=personal" } },
-    { type: "button", style: "primary", color: "#10b981", height: "sm", action: { type: "postback", label: "🏖️ ลาพักร้อน (Annual)", data: "action=submit_select_type&type=annual" } }
-  ];
-
-  // Compensatory leave and Work on off-day systems have been removed from lineflex.
-
-  buttons.push({ type: "separator", margin: "md" });
-  buttons.push({ type: "button", style: "secondary", color: "#f3f4f6", height: "sm", action: { type: "postback", label: "❌ ยกเลิก", data: "action=submit_cancel" } });
-
-  var flex = {
-    type: "flex",
-    altText: "ขั้นตอนที่ 1: เลือกประเภทการลา",
-    contents: {
-      type: "bubble",
-      size: "mega",
-      header: {
-        type: "box",
-        layout: "vertical",
-        backgroundColor: "#4f46e5",
-        paddingAll: "20px",
-        contents: [
-          { type: "text", text: "NEW LEAVE REQUEST", color: "#c7d2fe", size: "xs", weight: "bold" },
-          { type: "text", text: "ขั้นตอนที่ 1: เลือกประเภทการลา", color: "#ffffff", size: "md", weight: "bold", margin: "xs" }
-        ]
-      },
-      body: {
-        type: "box",
-        layout: "vertical",
-        paddingAll: "20px",
-        spacing: "md",
-        contents: buttons
-      }
-    }
-  };
-  await LINE_replyMessage_(replyToken, [flex]);
+  await LINE_replyMessage_(replyToken, [leaveStep27(state, LINE_fmt27_(user))]);
 }
 
 function LINE_buildLeaveUnitSelectFlex_() {
@@ -5177,202 +4865,31 @@ function LINE_buildDatePickerFlex_(title, postbackData, btnLabel) {
 }
 
 function LINE_buildLeaveConfirmFlex_(user, state) {
-  var typeLabel = LEAVE_TYPE_LABEL[state.leave_type] || state.leave_type;
+  var f = LINE_fmt27_();
+  var dateText = (state.start_date === state.end_date) ? f.date(state.start_date) : f.date(state.start_date) + ' – ' + f.date(state.end_date);
+  if (String(state.leave_unit || '') === 'hour' && state.start_time && state.end_time) dateText += ' (' + state.start_time + ' – ' + state.end_time + ')';
   var duration = cfg_leaveDuration_(state);
-  var durationText = duration.error ? "ไม่ระบุ" : (duration.unit === 'hour' ? duration.hours + " ชั่วโมง" : duration.days + " วัน");
-  
-  function toThaiDate(iso) {
-    if (!iso) return '-';
-    var d = new Date(String(iso).substring(0, 10) + 'T00:00:00');
-    if (isNaN(d.getTime())) return String(iso);
-    var day = d.getDate();
-    var month = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'][d.getMonth()];
-    var year  = d.getFullYear() + 543;
-    return day + ' ' + month + ' ' + year;
-  }
-
-  var dateText = (state.start_date === state.end_date)
-    ? toThaiDate(state.start_date)
-    : toThaiDate(state.start_date) + " - " + toThaiDate(state.end_date);
-  if (state.leave_unit === 'hour' && state.start_time && state.end_time) {
-    dateText += " (" + state.start_time + " - " + state.end_time + ")";
-  }
-
-  var bubble = {
-    type: "bubble",
-    size: "mega",
-    header: {
-      type: "box",
-      layout: "vertical",
-      backgroundColor: "#0f172a",
-      paddingAll: "20px",
-      contents: [
-        { type: "text", text: "CONFIRM LEAVE REQUEST", color: "#38bdf8", size: "xs", weight: "bold" },
-        { type: "text", text: "โปรดตรวจสอบข้อมูลเพื่อยืนยัน", color: "#ffffff", size: "md", weight: "bold", margin: "xs" }
-      ]
-    },
-    body: {
-      type: "box",
-      layout: "vertical",
-      paddingAll: "20px",
-      spacing: "sm",
-      contents: [
-        {
-          type: "box",
-          layout: "vertical",
-          spacing: "xs",
-          backgroundColor: "#f8fafc",
-          paddingAll: "14px",
-          cornerRadius: "8px",
-          contents: [
-            {
-              type: "box",
-              layout: "horizontal",
-              contents: [
-                { type: "text", text: "🤒 ประเภทการลา", size: "xs", color: "#64748b", flex: 3 },
-                { type: "text", text: typeLabel, size: "xs", color: "#1e293b", flex: 5, weight: "bold" }
-              ]
-            },
-            {
-              type: "box",
-              layout: "horizontal",
-              margin: "xs",
-              contents: [
-                { type: "text", text: "📅 วันที่ขอลา", size: "xs", color: "#64748b", flex: 3 },
-                { type: "text", text: dateText, size: "xs", color: "#1e293b", flex: 5 }
-              ]
-            },
-            {
-              type: "box",
-              layout: "horizontal",
-              margin: "xs",
-              contents: [
-                { type: "text", text: "⏳ จำนวนวันลา", size: "xs", color: "#64748b", flex: 3 },
-                { type: "text", text: durationText, size: "xs", color: "#1e293b", flex: 5, weight: "bold" }
-              ]
-            },
-            {
-              type: "box",
-              layout: "horizontal",
-              margin: "xs",
-              contents: [
-                { type: "text", text: "📝 เหตุผลการลา", size: "xs", color: "#64748b", flex: 3 },
-                { type: "text", text: state.reason, size: "xs", color: "#1e293b", flex: 5, wrap: true }
-              ]
-            }
-          ]
-        },
-        { type: "separator", margin: "md" },
-        {
-          type: "box",
-          layout: "vertical",
-          spacing: "sm",
-          contents: [
-            {
-              type: "button",
-              style: "primary",
-              color: "#10b981",
-              height: "sm",
-              action: { type: "postback", label: "✅ ยืนยันยื่นใบลา", data: "action=submit_confirm_yes" }
-            },
-            {
-              type: "button",
-              style: "secondary",
-              color: "#f1f5f9",
-              height: "sm",
-              action: { type: "postback", label: "❌ ยกเลิก", data: "action=submit_cancel" }
-            }
-          ]
-        }
-      ]
-    }
-  };
-
-  return {
-    type: "flex",
-    altText: "โปรดยืนยันใบลาของคุณ",
-    contents: bubble
-  };
+  var isHour = duration.unit === 'hour';
+  var LOOK = { sick: 'pink', personal: 'amber', annual: 'green' };
+  return confirm27({
+    flow: 'ยื่นใบลา', title: f.leaveType(state.leave_type),
+    big: { label: 'จำนวนที่ลา', value: duration.error ? '-' : (isHour ? duration.hours : duration.days), unit: isHour ? 'ชั่วโมง' : 'วัน', tone: LOOK[state.leave_type] || 'blue' },
+    rows: [['ประเภท', f.leaveType(state.leave_type)], ['วันที่ลา', dateText], ['เหตุผล', state.reason]],
+    confirmLabel: 'ยืนยันยื่นใบลา', confirmData: 'action=submit_confirm_yes', cancelData: 'action=submit_cancel'
+  });
 }
 
 function LINE_buildSubmitSuccessFlex_(user, lv) {
-  var typeLabel = LEAVE_TYPE_LABEL[lv.leave_type] || lv.leave_type;
-  
-  function toThaiDate(iso) {
-    if (!iso) return '-';
-    var d = new Date(String(iso).substring(0, 10) + 'T00:00:00');
-    if (isNaN(d.getTime())) return String(iso);
-    var day = d.getDate();
-    var month = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'][d.getMonth()];
-    var year  = d.getFullYear() + 543;
-    return day + ' ' + month + ' ' + year;
-  }
-
-  var dateText = (lv.start_date === lv.end_date)
-    ? toThaiDate(lv.start_date)
-    : toThaiDate(lv.start_date) + " - " + toThaiDate(lv.end_date);
-  if (String(lv.leave_unit || '') === 'hour' && lv.start_time && lv.end_time) {
-    dateText += " (" + lv.start_time + " - " + lv.end_time + ")";
-  }
-  var durationText = _leaveDurationLabel_(lv);
-
-  var bubble = {
-    type: "bubble",
-    size: "mega",
-    header: {
-      type: "box",
-      layout: "vertical",
-      backgroundColor: "#065f46",
-      paddingAll: "20px",
-      contents: [
-        { type: "text", text: "SUCCESS", color: "#34d399", size: "xs", weight: "bold" },
-        { type: "text", text: "ยื่นใบลาเรียบร้อยแล้ว! 🎉", color: "#ffffff", size: "md", weight: "bold", margin: "xs" }
-      ]
-    },
-    body: {
-      type: "box",
-      layout: "vertical",
-      paddingAll: "20px",
-      spacing: "sm",
-      contents: [
-        {
-          type: "text",
-          text: "คำขอของคุณเข้าระบบและส่งไปยังผู้มีอำนาจตรวจสอบเรียบร้อยแล้ว:",
-          wrap: true,
-          size: "sm",
-          color: "#334155"
-        },
-        {
-          type: "box",
-          layout: "vertical",
-          backgroundColor: "#f0fdf4",
-          paddingAll: "14px",
-          cornerRadius: "10px",
-          margin: "sm",
-          contents: [
-            { type: "text", text: "📝 เลขที่ใบลา: " + lv.leave_no, size: "xs", color: "#065f46", weight: "bold" },
-            { type: "text", text: "🤒 ประเภท: " + typeLabel, size: "xs", color: "#047857", margin: "xs" },
-            { type: "text", text: "📅 วันที่: " + dateText, size: "xs", color: "#047857", margin: "xs" },
-            { type: "text", text: "⏳ จำนวน: " + durationText, size: "xs", color: "#047857", margin: "xs" }
-          ]
-        },
-        {
-          type: "button",
-          style: "primary",
-          color: "#10b981",
-          height: "sm",
-          margin: "sm",
-          action: { type: "postback", label: "📱 กลับหน้าพอร์ทัลหลัก", data: "action=portal" }
-        }
-      ]
-    }
-  };
-
-  return {
-    type: "flex",
-    altText: "ยื่นใบลาเรียบร้อยแล้ว!",
-    contents: bubble
-  };
+  var f = LINE_fmt27_();
+  var dateText = (lv.start_date === lv.end_date) ? f.date(lv.start_date) : f.date(lv.start_date) + ' – ' + f.date(lv.end_date);
+  if (String(lv.leave_unit || '') === 'hour' && lv.start_time && lv.end_time) dateText += ' (' + lv.start_time + ' – ' + lv.end_time + ')';
+  return done27({
+    flow: 'ยื่นใบลา', title: 'ส่งใบลาแล้ว',
+    docNo: lv.leave_no, statusLabel: STATUS_LABEL[lv.status] || 'รอตรวจสอบ',
+    rows: [['ประเภท', f.leaveType(lv.leave_type)], ['วันที่ลา', dateText], ['จำนวน', _leaveDurationLabel_(lv)]],
+    note: 'ใบลาส่งถึงผู้ตรวจสอบแล้ว ดูความคืบหน้าได้จากปุ่มด้านล่าง',
+    nextLabel: 'ติดตามสถานะใบลา', nextData: 'action=check_status'
+  });
 }
 
 function _calculateScheduleForMonth_(year, month) {

@@ -141,7 +141,8 @@ export function portal27(opts: any) {
     body.push(grid27([
       tile27('📥', 'ใบลารออนุมัติ', 'pink', pb('action=pending_leaves')),
       tile27('🧾', 'ใบเบิกรออนุมัติ', 'amber', pb('action=expense_pending')),
-      can('setting.manage|leave.adjust_quota') ? tile27('👥', 'สรุปวันลาทุกคน', 'blue', uri('#/leave-summary'), 'เปิดในเว็บ') : null
+      can('setting.manage|leave.adjust_quota') ? tile27('👥', 'สรุปวันลาทุกคน', 'blue', uri('#/leave-summary'), 'เปิดในเว็บ') : null,
+      opts.canCommAll ? tile27('🏆', 'ค่าคอมรวมทุกคน', 'green', { type: 'message', text: 'คอมรวม' }) : null
     ].filter(Boolean)));
   }
 
@@ -352,4 +353,483 @@ export function theme27(messages: any[]) {
     else themeBubble(c);
   });
   return messages;
+}
+
+// ════════════════════════════════════════════════════════════
+// ขั้นตอนยื่นลา / เบิกค่าใช้จ่าย (2027)
+// fmt: { date(iso)->'17 ธ.ค. 2569', leaveType(key)->label, expenseType(key)->label,
+//        money(n)->'1,250.00', quota: { sick: {remaining, limit}, ... } }
+// ════════════════════════════════════════════════════════════
+
+function progress27(step: number, total: number) {
+  const segs: any[] = [];
+  for (let i = 1; i <= total; i++) {
+    segs.push({ type: 'box', layout: 'vertical', flex: 1, height: '4px', cornerRadius: '2px', backgroundColor: i <= step ? P27.acc : P27.line, contents: [] });
+  }
+  return {
+    type: 'box', layout: 'vertical', margin: 'md',
+    contents: [
+      { type: 'box', layout: 'horizontal', spacing: 'xs', contents: segs },
+      { type: 'text', text: 'ขั้นตอน ' + step + ' จาก ' + total, size: 'xxs', color: P27.faint, margin: 'sm' }
+    ]
+  };
+}
+
+// กล่องสรุป "เลือกไว้แล้ว"
+function picked27(rows: any[]) {
+  const list = rows.filter((r) => r && r[1]);
+  if (!list.length) return null;
+  return {
+    type: 'box', layout: 'vertical', backgroundColor: P27.sunk, cornerRadius: '12px', paddingAll: '12px', margin: 'md',
+    contents: list.map((r, i) => ({
+      type: 'box', layout: 'horizontal', margin: i ? 'sm' : 'none',
+      contents: [
+        { type: 'text', text: r[0], size: 'xs', color: P27.mute, flex: 2 },
+        { type: 'text', text: String(r[1]), size: 'xs', color: P27.ink, weight: 'bold', flex: 4, wrap: true }
+      ]
+    }))
+  };
+}
+
+// ช่องบอกให้พิมพ์ในแชต
+function typeHere27(hint: string) {
+  return {
+    type: 'box', layout: 'horizontal', backgroundColor: P27.accSoft, cornerRadius: '12px', paddingAll: '12px', margin: 'lg', alignItems: 'center',
+    contents: [
+      { type: 'text', text: '⌨️', size: 'lg', flex: 0 },
+      { type: 'text', text: hint, size: 'sm', color: P27.accInk, weight: 'bold', wrap: true, margin: 'md', flex: 1 }
+    ]
+  };
+}
+
+function chips27(texts: string[]) {
+  return {
+    type: 'box', layout: 'vertical', margin: 'md', spacing: 'sm',
+    contents: texts.map((t) => ({
+      type: 'box', layout: 'vertical', backgroundColor: P27.white, borderWidth: '1px', borderColor: P27.line, cornerRadius: '999px',
+      paddingTop: '8px', paddingBottom: '8px', paddingStart: '16px', paddingEnd: '16px',
+      action: { type: 'message', label: t.slice(0, 20), text: t },
+      contents: [{ type: 'text', text: t, size: 'sm', color: P27.ink, wrap: true }]
+    }))
+  };
+}
+
+function stepCard27(o: any) {
+  const body: any[] = [progress27(o.step, o.total)];
+  const pk = picked27(o.picked || []);
+  if (pk) { body.push(section27('เลือกไว้แล้ว')); body.push(pk); }
+  (o.content || []).forEach((c: any) => c && body.push(c));
+  const msg: any = {
+    type: 'flex',
+    altText: o.flow + ' · ' + o.title,
+    contents: bubble27(header27(o.flow, o.title, o.hint, 'lg'), body, [btn27('ยกเลิก', { type: 'postback', data: o.cancelData }, 'secondary')])
+  };
+  if (o.quickReply) msg.quickReply = o.quickReply;
+  return msg;
+}
+
+const LEAVE_REASON_EXAMPLES: any = {
+  sick: ['ไม่สบาย มีไข้', 'ไปพบแพทย์ตามนัด', 'ปวดท้อง อาหารเป็นพิษ'],
+  personal: ['ติดต่อราชการ', 'ธุระครอบครัว', 'พาคนในบ้านไปหาหมอ'],
+  annual: ['พักผ่อนประจำปี', 'เดินทางต่างจังหวัด', 'ท่องเที่ยวกับครอบครัว']
+};
+
+export function leaveStep27(state: any, fmt: any) {
+  const isHour = state.leave_unit === 'hour';
+  const total = isHour ? 6 : 5;
+  const cancel = 'action=submit_cancel';
+  const picked = [
+    ['ประเภท', state.leave_type ? fmt.leaveType(state.leave_type) : ''],
+    ['รูปแบบ', state.leave_unit ? (isHour ? 'รายชั่วโมง' : 'เต็มวัน') : ''],
+    [isHour ? 'วันที่' : 'วันเริ่ม', state.start_date ? fmt.date(state.start_date) : ''],
+    ['วันสิ้นสุด', !isHour && state.step === 'enter_reason' && state.end_date ? fmt.date(state.end_date) : ''],
+    ['เวลา', state.start_time ? state.start_time + (state.end_time ? ' – ' + state.end_time : '') : '']
+  ];
+  const base = { flow: 'ยื่นใบลา', total: total, cancelData: cancel, picked: picked };
+  const pickBtn = (label: string, data: string, mode: string, extra?: any) =>
+    ({ type: 'box', layout: 'vertical', margin: 'lg', contents: [btn27(label, Object.assign({ type: 'datetimepicker', data: data, mode: mode }, extra || {}))] });
+
+  switch (state.step) {
+    case 'select_type': {
+      const q = fmt.quota || {};
+      const note = (k: string) => q[k] ? 'เหลือ ' + q[k].remaining + ' / ' + q[k].limit + ' วัน' : undefined;
+      return stepCard27(Object.assign({}, base, {
+        step: 1, total: 5, picked: [], title: 'ลาประเภทไหน', hint: 'เลือกประเภทการลาที่ต้องการ',
+        content: [grid27([
+          tile27('🤒', 'ลาป่วย', 'pink', { type: 'postback', data: 'action=submit_select_type&type=sick' }, note('sick')),
+          tile27('💼', 'ลากิจส่วนตัว', 'amber', { type: 'postback', data: 'action=submit_select_type&type=personal' }, note('personal')),
+          tile27('🏖️', 'ลาพักร้อน', 'green', { type: 'postback', data: 'action=submit_select_type&type=annual' }, note('annual'))
+        ])]
+      }));
+    }
+    case 'select_unit':
+      return stepCard27(Object.assign({}, base, {
+        step: 2, total: 5, title: 'ลาแบบไหน', hint: 'ลาทั้งวัน หรือลาเป็นชั่วโมง',
+        content: [grid27([
+          tile27('📅', 'เต็มวัน / หลายวัน', 'blue', { type: 'postback', data: 'action=submit_select_unit&unit=day' }),
+          tile27('⏱️', 'รายชั่วโมง', 'sky', { type: 'postback', data: 'action=submit_select_unit&unit=hour' })
+        ])]
+      }));
+    case 'select_start_date':
+      return stepCard27(Object.assign({}, base, {
+        step: 3, title: isHour ? 'ลาวันไหน' : 'เริ่มลาวันไหน', hint: 'กดปุ่มด้านล่างเพื่อเปิดปฏิทิน',
+        content: [pickBtn('เลือกวันที่', 'action=submit_select_start_date', 'date', fmt.today ? { initial: fmt.today } : null)]
+      }));
+    case 'select_end_date':
+      return stepCard27(Object.assign({}, base, {
+        step: 4, title: 'ลาถึงวันไหน', hint: 'ถ้าลาวันเดียว เลือกวันเดียวกับวันเริ่ม',
+        content: [pickBtn('เลือกวันสิ้นสุด', 'action=submit_select_end_date', 'date', { initial: state.start_date, min: state.start_date })]
+      }));
+    case 'select_start_time':
+      return stepCard27(Object.assign({}, base, {
+        step: 4, title: 'เริ่มลากี่โมง', hint: 'เวลาทำงาน 08:30 – 20:00',
+        content: [pickBtn('เลือกเวลาเริ่ม', 'action=submit_select_start_time', 'time', { initial: '08:30', min: '08:30', max: '20:00' })]
+      }));
+    case 'select_end_time':
+      return stepCard27(Object.assign({}, base, {
+        step: 5, title: 'ลาถึงกี่โมง', hint: 'ต้องหลังเวลาเริ่ม ' + (state.start_time || ''),
+        content: [pickBtn('เลือกเวลาสิ้นสุด', 'action=submit_select_end_time', 'time', { initial: state.start_time || '08:30', min: state.start_time || '08:30', max: '20:00' })]
+      }));
+    case 'enter_reason':
+      return stepCard27(Object.assign({}, base, {
+        step: total, title: 'เหตุผลการลา', hint: 'ขั้นตอนสุดท้ายก่อนตรวจสอบ',
+        content: [typeHere27('พิมพ์เหตุผลส่งมาในแชตนี้ได้เลย หรือแตะตัวอย่างด้านล่าง'), chips27(LEAVE_REASON_EXAMPLES[state.leave_type] || LEAVE_REASON_EXAMPLES.personal)]
+      }));
+  }
+  return null;
+}
+
+export function expenseStep27(state: any, fmt: any) {
+  const cancel = 'action=expense_cancel';
+  const picked = [
+    ['ประเภท', state.expense_type ? fmt.expenseType(state.expense_type) : ''],
+    ['บริษัท', state.company ? String(state.company).replace(/^บริษัท\s*/, '').replace(/\s*จำกัด$/, '') : ''],
+    ['วันที่จ่าย', state.expense_date ? fmt.date(state.expense_date) : ''],
+    ['ยอดเงิน', state.amount ? fmt.money(state.amount) + ' บาท' : ''],
+    ['รายละเอียด', state.step === 'expense_enter_receipt' ? state.description : '']
+  ];
+  const base = { flow: 'เบิกค่าใช้จ่าย', total: 6, cancelData: cancel, picked: picked };
+  const pb = (data: string) => ({ type: 'postback', data: data });
+  switch (state.step) {
+    case 'expense_select_type':
+      return stepCard27(Object.assign({}, base, {
+        step: 1, picked: [], title: 'เบิกค่าอะไร', hint: 'เลือกประเภทค่าใช้จ่าย',
+        content: [grid27([
+          tile27('🚕', 'ค่าเดินทาง', 'sky', pb('action=expense_select_type&type=travel')),
+          tile27('🍱', 'ค่าอาหาร', 'amber', pb('action=expense_select_type&type=meal')),
+          tile27('🏨', 'ค่าที่พัก', 'green', pb('action=expense_select_type&type=lodging')),
+          tile27('🧾', 'ค่าวัสดุ / อุปกรณ์', 'blue', pb('action=expense_select_type&type=office')),
+          tile27('📝', 'อื่นๆ', 'gray', pb('action=expense_select_type&type=other'))
+        ])]
+      }));
+    case 'expense_select_company':
+      return stepCard27(Object.assign({}, base, {
+        step: 2, title: 'เบิกในนามบริษัทไหน', hint: 'ดูชื่อบริษัทบนใบเสร็จ',
+        content: [{
+          type: 'box', layout: 'vertical', margin: 'lg', spacing: 'sm',
+          contents: [
+            tile27('🏢', 'บจก. เอวริณทร์ อินเตอร์กรุ๊ป', 'blue', pb('action=expense_select_company&company=บริษัท เอวริณทร์ อินเตอร์กรุ๊ป จำกัด')),
+            tile27('🏢', 'บจก. สปอร์ต ไตรตัน', 'green', pb('action=expense_select_company&company=บริษัท สปอร์ต ไตรตัน จำกัด'))
+          ]
+        }]
+      }));
+    case 'expense_select_date':
+      return stepCard27(Object.assign({}, base, {
+        step: 3, title: 'จ่ายเงินวันไหน', hint: 'วันที่บนใบเสร็จ',
+        content: [{ type: 'box', layout: 'vertical', margin: 'lg', contents: [btn27('เลือกวันที่จ่าย', Object.assign({ type: 'datetimepicker', data: 'action=expense_select_date', mode: 'date' }, fmt.today ? { initial: fmt.today, max: fmt.today } : {}))] }]
+      }));
+    case 'expense_enter_amount':
+      return stepCard27(Object.assign({}, base, {
+        step: 4, title: 'จ่ายไปเท่าไหร่', hint: 'ใส่เฉพาะตัวเลข',
+        content: [typeHere27('พิมพ์จำนวนเงินในแชต เช่น 350 หรือ 1250.50')]
+      }));
+    case 'expense_enter_description':
+      return stepCard27(Object.assign({}, base, {
+        step: 5, title: 'ค่าอะไร', hint: 'สั้นๆ ให้ผู้อนุมัติเข้าใจ',
+        content: [typeHere27('พิมพ์รายละเอียด เช่น ค่ารถไปประชุม หรือค่าอาหารระหว่างออกงาน')]
+      }));
+    case 'expense_enter_receipt':
+      return stepCard27(Object.assign({}, base, {
+        step: 6, title: 'แนบใบเสร็จ', hint: 'ส่งรูปได้สูงสุด 4 รูป',
+        content: [
+          typeHere27('ส่งรูปใบเสร็จมาในแชต หรือแตะปุ่มกล้องด้านล่าง'),
+          { type: 'box', layout: 'vertical', margin: 'md', contents: [btn27('ไม่แนบใบเสร็จ', { type: 'message', text: 'ข้าม' }, 'link')] }
+        ],
+        quickReply: { items: [
+          { type: 'action', action: { type: 'camera', label: 'ถ่ายรูป' } },
+          { type: 'action', action: { type: 'cameraRoll', label: 'เลือกจากอัลบั้ม' } },
+          { type: 'action', action: { type: 'message', label: 'ไม่แนบ', text: 'ข้าม' } }
+        ] }
+      }));
+  }
+  return null;
+}
+
+// ── ตรวจสอบก่อนส่ง ─────────────────────────────────────────
+// o: { flow, title, big:{label, value, unit, tone}, rows:[[label,val]], confirmLabel, confirmData, cancelData, note }
+export function confirm27(o: any) {
+  const t = tone27(o.big && o.big.tone || 'blue');
+  const body: any[] = [];
+  if (o.big) {
+    body.push({
+      type: 'box', layout: 'vertical', backgroundColor: t[0], cornerRadius: '16px', paddingAll: '16px', margin: 'md',
+      contents: [
+        { type: 'text', text: o.big.label, size: 'xs', color: P27.mute },
+        {
+          type: 'box', layout: 'baseline', margin: 'xs',
+          contents: [
+            { type: 'text', text: String(o.big.value), size: '3xl', weight: 'bold', color: t[1], flex: 0 },
+            { type: 'text', text: ' ' + (o.big.unit || ''), size: 'sm', color: t[1], flex: 0, margin: 'sm' }
+          ]
+        }
+      ]
+    });
+  }
+  (o.rows || []).forEach((r: any) => body.push(row27(r[0], r[1])));
+  if (o.note) body.push({ type: 'text', text: o.note, size: 'xs', color: P27.mute, wrap: true, margin: 'lg' });
+  return {
+    type: 'flex', altText: o.flow + ' · ' + o.title,
+    contents: bubble27(header27(o.flow, o.title, 'ตรวจข้อมูลอีกครั้งก่อนส่ง', 'lg'), body, [
+      btn27(o.confirmLabel, { type: 'postback', data: o.confirmData }, 'green'),
+      btn27('ยกเลิก', { type: 'postback', data: o.cancelData }, 'secondary')
+    ])
+  };
+}
+
+// ── ส่งสำเร็จ ───────────────────────────────────────────────
+// o: { flow, title, docNo, statusLabel, rows, nextLabel, nextData, note }
+export function done27(o: any) {
+  const body: any[] = [{
+    type: 'box', layout: 'horizontal', backgroundColor: P27.green, cornerRadius: '16px', paddingAll: '16px', margin: 'md', alignItems: 'center',
+    contents: [
+      { type: 'box', layout: 'vertical', flex: 0, width: '40px', height: '40px', cornerRadius: '20px', backgroundColor: P27.greenBtn, justifyContent: 'center',
+        contents: [{ type: 'text', text: '✓', color: P27.white, size: 'lg', weight: 'bold', align: 'center' }] },
+      { type: 'box', layout: 'vertical', margin: 'md', flex: 1, contents: [
+        { type: 'text', text: o.docNo || '-', size: 'md', weight: 'bold', color: P27.greenInk },
+        { type: 'text', text: o.statusLabel || 'ส่งแล้ว', size: 'xs', color: P27.greenInk, margin: 'xs' }
+      ] }
+    ]
+  }];
+  (o.rows || []).forEach((r: any) => body.push(row27(r[0], r[1])));
+  if (o.note) body.push({ type: 'text', text: o.note, size: 'xs', color: P27.mute, wrap: true, margin: 'lg' });
+  const foot: any[] = [];
+  if (o.nextLabel) foot.push(btn27(o.nextLabel, { type: 'postback', data: o.nextData }));
+  foot.push(backBtn27());
+  return { type: 'flex', altText: o.flow + ' · ' + o.title, contents: bubble27(header27(o.flow, o.title, undefined, 'lg'), body, foot) };
+}
+
+// ── ยกเลิกแล้ว ──────────────────────────────────────────────
+export function cancelled27(flow: string, restartData: string) {
+  return {
+    type: 'flex', altText: 'ยกเลิก' + flow + 'แล้ว',
+    contents: bubble27(header27(flow, 'ยกเลิกแล้ว', 'ไม่มีข้อมูลถูกส่งเข้าระบบ', 'lg'), [{ type: 'filler' }], [
+      btn27('เริ่ม' + flow + 'ใหม่', { type: 'postback', data: restartData }),
+      backBtn27()
+    ])
+  };
+}
+
+// ── ใบลารออนุมัติ (การ์ดละใบ) ──────────────────────────────
+// items: [{ id, name, sub, typeKey, typeLabel, duration, dateText, reason }]
+export function leaveApprovals27(items: any[], webUrl: string) {
+  const bubbles = items.map((it: any) => {
+    const look = LEAVE_LOOK[it.typeKey] || ['📝', 'gray'];
+    const t = tone27(look[1]);
+    return bubble27(header27('รออนุมัติ', it.name, it.sub, 'lg'), [
+      {
+        type: 'box', layout: 'horizontal', backgroundColor: t[0], cornerRadius: '16px', paddingAll: '16px', margin: 'md', alignItems: 'center',
+        contents: [
+          { type: 'text', text: look[0] + '  ' + it.typeLabel, size: 'sm', weight: 'bold', color: t[1], flex: 1, wrap: true },
+          { type: 'text', text: it.duration, size: 'xl', weight: 'bold', color: t[1], flex: 0 }
+        ]
+      },
+      row27('วันที่ลา', it.dateText),
+      row27('เหตุผล', it.reason)
+    ], [
+      { type: 'box', layout: 'horizontal', spacing: 'sm', contents: [
+        btn27('ไม่อนุมัติ', { type: 'postback', data: 'action=leave_decision&id=' + it.id + '&decision=rejected' }, 'red'),
+        btn27('อนุมัติ', { type: 'postback', data: 'action=leave_decision&id=' + it.id + '&decision=approved' }, 'green')
+      ] },
+      btn27('ดูรายละเอียดบนเว็บ', { type: 'uri', uri: String(webUrl || '').replace(/#.*$/, '') + '#/leaves/inbox' }, 'link')
+    ]);
+  });
+  return { type: 'flex', altText: 'ใบลารออนุมัติ ' + items.length + ' ใบ', contents: { type: 'carousel', contents: bubbles } };
+}
+
+// ── ใบเบิกรออนุมัติ ────────────────────────────────────────
+// items: [{ id, docNo, name, typeLabel, amount, desc }]
+export function expenseApprovals27(items: any[], fmt: any, webUrl: string) {
+  if (!items.length) {
+    return { type: 'flex', altText: 'ไม่มีใบเบิกรออนุมัติ', contents: bubble27(header27('รออนุมัติ', 'ไม่มีใบเบิกค้าง', 'ทุกใบได้รับการพิจารณาแล้ว', 'lg'), [{ type: 'filler' }], [backBtn27()]) };
+  }
+  const bubbles = items.map((it: any) => bubble27(header27('ใบเบิกรออนุมัติ', it.name, it.docNo, 'lg'), [
+    {
+      type: 'box', layout: 'vertical', backgroundColor: P27.amber, cornerRadius: '16px', paddingAll: '16px', margin: 'md',
+      contents: [
+        { type: 'text', text: it.typeLabel, size: 'xs', color: P27.amberInk, weight: 'bold' },
+        { type: 'box', layout: 'baseline', margin: 'xs', contents: [
+          { type: 'text', text: fmt.money(it.amount), size: '3xl', weight: 'bold', color: P27.amberInk, flex: 0 },
+          { type: 'text', text: ' บาท', size: 'sm', color: P27.amberInk, flex: 0, margin: 'sm' }
+        ] }
+      ]
+    },
+    row27('รายละเอียด', it.desc)
+  ], [
+    { type: 'box', layout: 'horizontal', spacing: 'sm', contents: [
+      btn27('ไม่อนุมัติ', { type: 'postback', data: 'action=expense_decision&id=' + encodeURIComponent(it.id) + '&decision=rejected' }, 'red'),
+      btn27('อนุมัติ', { type: 'postback', data: 'action=expense_decision&id=' + encodeURIComponent(it.id) + '&decision=approved' }, 'green')
+    ] },
+    btn27('ดูใบเสร็จบนเว็บ', { type: 'uri', uri: String(webUrl || '').replace(/#.*$/, '') + '#/expenses/pending' }, 'link')
+  ]));
+  return { type: 'flex', altText: 'ใบเบิกรออนุมัติ ' + items.length + ' ใบ', contents: { type: 'carousel', contents: bubbles } };
+}
+
+// ════════════════════════════════════════════════════════════
+// ค่าคอมหน้าร้าน (สูตรเดียวกับหน้าเว็บ 2027 และ storefront_sales.html)
+// ════════════════════════════════════════════════════════════
+export const COM27_API = 'https://avrstockapi-production.up.railway.app';
+const COM27_SPECIAL = ['fitletic', 'feetures', 'skin', 'spenco'];
+const TH_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+
+function com27Rates(step: string) {
+  if (step === 'level2') return { name: 'Level 2', g: 1.10, ng: 1.70, isNew: false };
+  if (step === 'level3') return { name: 'Level 3', g: 1.20, ng: 2.10, isNew: false };
+  if (step === 'level_new' || step === 'new') return { name: 'Level พิเศษ', g: 0.50, ng: 1.00, isNew: true };
+  return { name: 'Level 1', g: 1.05, ng: 1.60, isNew: false };
+}
+function com27IsSpecial(x: any) {
+  const b = String(x.brandKey || '').toLowerCase();
+  return COM27_SPECIAL.indexOf(b) >= 0 || x.categoryId === 5 || String(x.categoryName || '').toLowerCase().indexOf('shoe') >= 0;
+}
+export function com27Calc(off: any, steps: any) {
+  const r = com27Rates(steps[off.officerId] || steps[String(off.officerId)] || 'level1');
+  const gadget = off.netGadgetSales !== undefined ? off.netGadgetSales : (off.gadgetSales || 0);
+  const nonGadget = off.netNonGadgetSales !== undefined ? off.netNonGadgetSales : (off.nonGadgetSales || 0);
+  const pickup = off.netPickupShopSales !== undefined ? off.netPickupShopSales : (off.pickupShopSales || 0);
+  let gComm = 0, ngComm = 0, fixed = 0;
+  const pComm = pickup * 0.002;
+  if (r.isNew) {
+    gComm = gadget * 0.50 / 100;
+    let sp = 0, ot = 0;
+    if (off.items && off.items.length) {
+      off.items.forEach((it: any) => {
+        if (it.isPickupShop || it.commType === 'gadget') return;
+        const amt = (it.netSales !== undefined ? it.netSales : it.totalSales) || 0;
+        if (com27IsSpecial(it)) sp += amt; else ot += amt;
+      });
+      (off.creditNotes || []).forEach((cn: any) => {
+        if (cn.isPickupShop || cn.commType === 'gadget') return;
+        if (com27IsSpecial(cn)) sp -= (cn.returnAmount || 0); else ot -= (cn.returnAmount || 0);
+      });
+    } else {
+      sp = off.fixedBrandSales || 0;
+      ot = Math.max(0, nonGadget - sp);
+    }
+    ngComm = (Math.max(0, sp) * 1.5 + Math.max(0, ot) * 1.0) / 100;
+  } else {
+    gComm = gadget * r.g / 100;
+    ngComm = nonGadget * r.ng / 100;
+    fixed = off.fixedBrandCommTotal || 0;
+  }
+  const netSales = off.netSales !== undefined ? off.netSales : ((off.grossSales || off.totalSales || 0) - (off.returnSales || 0));
+  return { total: gComm + ngComm + pComm + fixed, netSales: netSales, level: r.name };
+}
+
+// ข้อมูลจาก API → รายชื่อเรียงตามค่าคอม (เฉพาะคนที่ได้ค่าคอม)
+export function com27Rank(data: any) {
+  const steps = (data && data.officerSteps) || {};
+  return ((data && data.officers) || [])
+    .map((o: any) => ({ o: o, c: com27Calc(o, steps) }))
+    .filter((x: any) => Math.round(x.c.total * 100) > 0)
+    .sort((a: any, b: any) => b.c.total - a.c.total);
+}
+
+function baht27(n: number) { return '฿' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function monthLabel27(y: number, m: number) { return TH_MONTHS[m - 1] + ' ' + (y + 543); }
+function prevMonth27(y: number, m: number) { return m === 1 ? (y - 1) + '-12' : y + '-' + String(m - 1).padStart(2, '0'); }
+function nextMonth27(y: number, m: number) { return m === 12 ? (y + 1) + '-01' : y + '-' + String(m + 1).padStart(2, '0'); }
+
+function monthNav27(y: number, m: number, isCurrent: boolean, scope: string, webUrl: string) {
+  const row: any[] = [btn27('‹ เดือนก่อน', { type: 'postback', data: 'action=comm_month&scope=' + scope + '&m=' + prevMonth27(y, m) }, 'secondary')];
+  if (!isCurrent) row.push(btn27('เดือนถัดไป ›', { type: 'postback', data: 'action=comm_month&scope=' + scope + '&m=' + nextMonth27(y, m) }, 'secondary'));
+  return [
+    { type: 'box', layout: 'horizontal', spacing: 'sm', contents: row },
+    btn27('ดูทุกคนในเว็บ', { type: 'uri', uri: String(webUrl || '').replace(/#.*$/, '') + '#/commission-special' }, 'link')
+  ];
+}
+
+// o: { y, m, isCurrent, ranked, me (ชื่อผู้ใช้), matchFn(officer)->bool, webUrl, error }
+export function commissionMine27(o: any) {
+  const label = monthLabel27(o.y, o.m);
+  const idx = o.error ? -1 : o.ranked.findIndex((x: any) => o.matchFn(x.o));
+  const body: any[] = [];
+  if (o.error) {
+    body.push(typeHere27Note('ดึงข้อมูลจากระบบสต็อกไม่สำเร็จ ลองใหม่อีกครั้งในอีกสักครู่', 'pink'));
+  } else if (idx < 0) {
+    body.push(typeHere27Note('ยังไม่มีค่าคอมของคุณในเดือนนี้', 'gray'));
+  } else {
+    const x = o.ranked[idx];
+    body.push({
+      type: 'box', layout: 'vertical', backgroundColor: P27.green, cornerRadius: '16px', paddingAll: '16px', margin: 'md',
+      contents: [
+        { type: 'text', text: 'ค่าคอมสุทธิ', size: 'xs', color: P27.greenInk },
+        { type: 'text', text: baht27(x.c.total), size: '3xl', weight: 'bold', color: P27.greenInk, margin: 'xs' }
+      ]
+    });
+    body.push(row27('ยอดขายสุทธิ', baht27(x.c.netSales)));
+    body.push(row27('ระดับ', x.c.level));
+    body.push(row27('อันดับ', (idx + 1) + ' จาก ' + o.ranked.length + ' คน'));
+    body.push(row27('สาขา', x.o.allBranchNames || x.o.branchDisplayName || x.o.branchName || '-'));
+  }
+  if (o.isCurrent && !o.error) body.push({ type: 'text', text: 'เดือนนี้ยังไม่จบ ตัวเลขยังเปลี่ยนได้', size: 'xs', color: P27.amberInk, margin: 'lg' });
+  return {
+    type: 'flex', altText: 'ค่าคอมหน้าร้าน ' + label,
+    contents: bubble27(header27('ค่าคอมหน้าร้าน', label, o.me, 'lg'), body, monthNav27(o.y, o.m, o.isCurrent, 'me', o.webUrl))
+  };
+}
+
+export function commissionAll27(o: any) {
+  const label = monthLabel27(o.y, o.m);
+  const body: any[] = [];
+  if (o.error) {
+    body.push(typeHere27Note('ดึงข้อมูลจากระบบสต็อกไม่สำเร็จ ลองใหม่อีกครั้งในอีกสักครู่', 'pink'));
+  } else if (!o.ranked.length) {
+    body.push(typeHere27Note('ยังไม่มีใครได้ค่าคอมในเดือนนี้', 'gray'));
+  } else {
+    const total = o.ranked.reduce((s: number, x: any) => s + x.c.total, 0);
+    body.push({
+      type: 'box', layout: 'vertical', backgroundColor: P27.accSoft, cornerRadius: '16px', paddingAll: '16px', margin: 'md',
+      contents: [
+        { type: 'text', text: 'ค่าคอมรวม · ' + o.ranked.length + ' คน', size: 'xs', color: P27.accInk },
+        { type: 'text', text: baht27(total), size: '3xl', weight: 'bold', color: P27.accInk, margin: 'xs' }
+      ]
+    });
+    o.ranked.slice(0, 20).forEach((x: any, i: number) => {
+      const top = i < 3;
+      body.push({
+        type: 'box', layout: 'horizontal', alignItems: 'center', margin: 'md',
+        contents: [
+          { type: 'box', layout: 'vertical', flex: 0, width: '24px', height: '24px', cornerRadius: '12px', justifyContent: 'center', backgroundColor: top ? P27.amber : P27.sunk,
+            contents: [{ type: 'text', text: String(i + 1), size: 'xs', weight: 'bold', align: 'center', color: top ? P27.amberInk : P27.mute }] },
+          { type: 'box', layout: 'vertical', flex: 1, margin: 'md', contents: [
+            { type: 'text', text: (x.o.officerName || '-') + (x.o.nickName ? ' (' + x.o.nickName + ')' : ''), size: 'sm', weight: 'bold', color: P27.ink },
+            { type: 'text', text: x.o.allBranchNames || x.o.branchDisplayName || x.o.branchName || '-', size: 'xxs', color: P27.mute }
+          ] },
+          { type: 'text', text: baht27(x.c.total), size: 'sm', weight: 'bold', color: P27.greenInk, flex: 0 }
+        ]
+      });
+    });
+    if (o.ranked.length > 20) body.push({ type: 'text', text: 'และอีก ' + (o.ranked.length - 20) + ' คน ดูทั้งหมดในเว็บ', size: 'xs', color: P27.mute, margin: 'lg' });
+  }
+  if (o.isCurrent && !o.error) body.push({ type: 'text', text: 'เดือนนี้ยังไม่จบ ตัวเลขยังเปลี่ยนได้', size: 'xs', color: P27.amberInk, margin: 'lg' });
+  return {
+    type: 'flex', altText: 'ค่าคอมหน้าร้านรวม ' + label,
+    contents: bubble27(header27('ค่าคอมรวม', label, 'พนักงานหน้าร้าน สาขา 2 · 7 · 9 หักคืนสินค้าแล้ว', 'lg'), body, monthNav27(o.y, o.m, o.isCurrent, 'all', o.webUrl))
+  };
+}
+
+function typeHere27Note(text: string, toneName: string) {
+  const t = tone27(toneName);
+  return { type: 'box', layout: 'vertical', backgroundColor: t[0], cornerRadius: '16px', paddingAll: '16px', margin: 'md',
+    contents: [{ type: 'text', text: text, size: 'sm', weight: 'bold', color: t[1], wrap: true }] };
 }
