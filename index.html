@@ -5100,6 +5100,10 @@ body.t27 .s27-main .page-wrap { padding-top: 24px; }
   body.t27 .s27-main .page-wrap { padding-top: 16px; }
 }
   </style>
+  <style id="no-dup-title-2027">
+/* หน้าใดมีหัวข้อใหญ่ของตัวเองแล้ว ไม่ต้องซ้ำชื่อหน้าที่แถบบน */
+body.t27:has(#page h1) .s27-page-text { display: none; }
+  </style>
   <style id="leave-2027">
 /* ══ ยื่นใบลา 2027 ═══════════════════════════════════════════════ */
 body.t27 .lf27 { display: grid; grid-template-columns: minmax(0, 1fr) 336px; gap: 24px; align-items: start; max-width: 1120px; margin: 0 auto; }
@@ -5386,6 +5390,10 @@ body.t27 .exp27-head #exp-add { height: 48px; padding: 0 24px; }
   body.t27 .exp27-head #exp-add { width: 100%; justify-content: center; }
 }
   </style>
+<style id="exp-bank-note-2027">
+body.t27 .ef27-bank-note { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; padding: 8px 12px; border-radius: 12px; background: var(--t-acc-soft); color: var(--t-acc); font-size: 12px; line-height: 16px; font-weight: 500; }
+body.t27 .ef27-bank-note a { color: var(--t-acc); font-weight: 600; text-decoration: underline; }
+</style>
   <style id="ot-mission-2027">
 /* ══ OT + งานนอกสถานที่ 2027 ═════════════════════════════════════ */
 body.t27 .ot27 { max-width: 1120px; margin: 0 auto; display: grid; gap: 16px; }
@@ -5609,6 +5617,221 @@ body.t27 .com27-foot a:hover { text-decoration: underline; }
   body.t27 .com27-sum { padding: 16px; }
   body.t27 .com27-sum-main b { font-size: 36px; }
   body.t27 .com27-sum-side { align-items: flex-start; }
+}
+  </style>
+  <style id="calendar-2027">
+/* ══ ปฏิทินวันลา 2027 ══════════════════════════════════════════════ */
+body.t27 .cal27-nav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+body.t27 .cal27-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+body.t27 .cal27-board { background: #fff; border: 1px solid var(--t-line); border-radius: 24px; padding: 16px; }
+body.t27 .cal27-wd, body.t27 .cal27-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+body.t27 .cal27-wd span { text-align: center; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--t-mute); padding-bottom: 8px; }
+body.t27 .cal27-grid.is-loading { opacity: .5; transition: opacity .3s var(--t-ease); }
+body.t27 .cal27-day { position: relative; min-height: 112px; display: flex; flex-direction: column; align-items: stretch; gap: 4px; text-align: left; padding: 8px; border: 1px solid var(--t-line); border-radius: 16px; background: #fff; font: inherit; color: var(--t-ink); cursor: pointer; transition: background .3s var(--t-ease), border-color .3s var(--t-ease); }
+body.t27 .cal27-day:hover { background: var(--t-acc-soft); border-color: var(--t-acc-soft); }
+body.t27 .cal27-day:focus-visible { outline: 2px solid var(--t-acc); outline-offset: 2px; }
+body.t27 .cal27-day.is-blank { border: 0; background: transparent; cursor: default; }
+body.t27 .cal27-day.is-sk { cursor: default; }
+body.t27 .cal27-day.is-sk .sk { width: 24px; height: 16px; border-radius: 4px; }
+body.t27 .cal27-day.is-weekend { background: var(--t-sunk); border-color: var(--t-sunk); }
+body.t27 .cal27-day.is-holiday { background: #fff1ee; border-color: #ffd3ca; }
+body.t27 .cal27-day.is-sel { border: 2px solid var(--t-acc); padding: 7px; }
+body.t27 .cal27-num { font-size: 16px; line-height: 24px; font-weight: 600; }
+body.t27 .cal27-day.is-weekend .cal27-num { color: var(--t-mute); }
+body.t27 .cal27-day.is-today .cal27-num { align-self: flex-start; min-width: 28px; height: 28px; padding: 0 8px; border-radius: 999px; background: var(--t-acc); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; }
+body.t27 .cal27-hol { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--t-pink-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.t27 .cal27-pills { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+body.t27 .cal27-pill { display: block; font-size: 12px; line-height: 16px; font-weight: 600; padding: 2px 8px; border-radius: 8px; border: 1px solid transparent; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.t27 .cal27-pill.is-pend { background: #fff !important; border-style: dashed; border-color: currentColor; }
+body.t27 .cal27-more { font-size: 12px; line-height: 16px; color: var(--t-mute); padding-left: 8px; }
+body.t27 .cal27-dots { display: none; gap: 2px; flex-wrap: wrap; }
+body.t27 .cal27-dots i { width: 6px; height: 6px; border-radius: 999px; }
+body.t27 .t-pink { background: var(--t-pink); color: var(--t-pink-ink); }
+body.t27 .t-amber { background: var(--t-amber); color: var(--t-amber-ink); }
+body.t27 .t-green { background: var(--t-green); color: var(--t-green-ink); }
+body.t27 .t-violet { background: #ede7ff; color: #5b34c7; }
+body.t27 .t-sky { background: var(--t-sky); color: var(--t-sky-ink); }
+body.t27 .cal27-dots i.t-pink { background: var(--t-pink-ink); }
+body.t27 .cal27-dots i.t-amber { background: var(--t-amber-ink); }
+body.t27 .cal27-dots i.t-green { background: var(--t-green-ink); }
+body.t27 .cal27-dots i.t-violet { background: #5b34c7; }
+body.t27 .cal27-dots i.t-sky { background: var(--t-sky-ink); }
+body.t27 .cal27-side { position: sticky; top: 16px; background: #fff; border: 1px solid var(--t-line); border-radius: 24px; padding: 16px; display: flex; flex-direction: column; gap: 12px; scroll-margin-top: 16px; }
+body.t27 .cal27-side-head span { display: block; font-size: 14px; line-height: 20px; color: var(--t-mute); }
+body.t27 .cal27-side-head b { display: block; font-size: 24px; line-height: 32px; font-weight: 600; }
+body.t27 .cal27-hol-tag { display: inline-flex !important; gap: 4px; margin-top: 4px; font-size: 12px !important; line-height: 16px !important; font-weight: 600; color: var(--t-pink-ink) !important; background: var(--t-pink); padding: 2px 8px; border-radius: 999px; }
+body.t27 .cal27-count { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--t-mute); }
+body.t27 .cal27-list { display: flex; flex-direction: column; gap: 4px; }
+body.t27 .cal27-row { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 12px; color: var(--t-ink); text-decoration: none; transition: background .3s var(--t-ease); }
+body.t27 a.cal27-row:hover { background: var(--t-acc-soft); }
+body.t27 a.cal27-row:focus-visible { outline: 2px solid var(--t-acc); outline-offset: 2px; }
+body.t27 .cal27-row > .bi { color: var(--t-mute); }
+body.t27 .cal27-row .adm27-av { width: 40px; height: 40px; flex-shrink: 0; }
+body.t27 .cal27-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+body.t27 .cal27-who b { font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.t27 .cal27-who small { font-size: 12px; line-height: 16px; color: var(--t-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.t27 .cal27-st { flex-shrink: 0; font-size: 12px; line-height: 16px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--t-amber); color: var(--t-amber-ink); }
+body.t27 .cal27-st.is-ok { background: var(--t-green); color: var(--t-green-ink); }
+body.t27 .cal27-none { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 24px 8px; color: var(--t-mute); font-size: 14px; line-height: 20px; }
+body.t27 .cal27-none .bi { font-size: 30px; color: var(--t-green-ink); }
+body.t27 .cal27-none b { color: var(--t-ink); font-weight: 600; }
+body.t27 .cal27-err { grid-column: 1 / -1; }
+body.t27 .cal27-legend { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; line-height: 16px; font-weight: 600; }
+body.t27 .cal27-legend span { padding: 2px 8px; border-radius: 8px; }
+body.t27 .cal27-legend .is-pend { color: var(--t-mute); border: 1px dashed var(--t-line-strong); }
+@media (max-width: 1280px) { body.t27 .cal27-wrap { grid-template-columns: minmax(0, 1fr) 280px; } }
+@media (max-width: 1024px) {
+  body.t27 .cal27-wrap { grid-template-columns: minmax(0, 1fr); }
+  body.t27 .cal27-side { position: static; }
+}
+@media (max-width: 760px) {
+  body.t27 .cal27-board { padding: 8px; border-radius: 16px; }
+  body.t27 .cal27-wd, body.t27 .cal27-grid { gap: 4px; }
+  body.t27 .cal27-day { min-height: 56px; padding: 4px; border-radius: 12px; align-items: center; }
+  body.t27 .cal27-day.is-sel { padding: 3px; }
+  body.t27 .cal27-num { font-size: 14px; line-height: 20px; }
+  body.t27 .cal27-day.is-today .cal27-num { align-self: center; min-width: 24px; height: 24px; padding: 0 4px; font-size: 12px; }
+  body.t27 .cal27-pills, body.t27 .cal27-hol { display: none; }
+  body.t27 .cal27-dots { display: flex; justify-content: center; }
+  body.t27 .cal27-nav { width: 100%; }
+  body.t27 .cal27-nav .com27-month { flex: 1; justify-content: space-between; }
+}
+  </style>
+  <style id="schedule-2027">
+/* ══ ตารางทำงานสาขา 2027 ═══════════════════════════════════════════ */
+body.t27 .schedule-container { gap: 16px; }
+body.t27 .sched-controls-bar { background: #fff; border: 1px solid var(--t-line); border-radius: 24px; box-shadow: none; padding: 12px; gap: 8px; }
+body.t27 .sched-controls-sep { display: none; }
+body.t27 #sched-year { width: 112px !important; }
+body.t27 #sched-month { width: 144px !important; }
+body.t27 .view-toggle-group { background: var(--t-sunk); border: 0; border-radius: 999px; padding: 4px; gap: 4px; }
+body.t27 .btn-view-mode { border-radius: 999px; padding: 8px 16px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--t-mute); transition: background .3s var(--t-ease), color .3s var(--t-ease); }
+body.t27 .btn-view-mode.active { background: #fff; color: var(--t-ink); box-shadow: none; }
+body.t27 .btn-view-mode:focus-visible { outline: 2px solid var(--t-acc); outline-offset: 2px; }
+body.t27 .sched-controls-bar .select { height: 40px; border-radius: 999px; background: var(--t-sunk); border-color: transparent; font-size: 14px; padding: 0 32px 0 16px; }
+body.t27 .sched-controls-bar .btn { height: 40px; border-radius: 999px; font-size: 14px; font-weight: 600; padding: 0 16px; box-shadow: none !important; }
+body.t27 .sched-controls-bar #sched-prev, body.t27 .sched-controls-bar #sched-next { width: 40px; padding: 0; background: var(--t-sunk); border: 0; color: var(--t-ink); }
+body.t27 .sched-controls-bar #sched-prev:hover, body.t27 .sched-controls-bar #sched-next:hover { background: var(--t-acc-soft); color: var(--t-acc); }
+body.t27 #sched-adjust-quota-btn, body.t27 #sched-batch-edit-btn { background: #fff !important; border: 1px solid var(--t-line-strong) !important; color: var(--t-ink) !important; }
+body.t27 #sched-adjust-quota-btn:hover, body.t27 #sched-batch-edit-btn:hover { background: var(--t-acc-soft) !important; border-color: var(--t-acc-soft) !important; }
+body.t27 #sched-print { background: var(--t-ink) !important; border: 0 !important; color: #fff !important; }
+body.t27 #sched-print:hover { background: #24344f !important; }
+body.t27 .stats-grid { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+body.t27 .stat-card { border: 0; border-radius: 24px; padding: 16px; box-shadow: none; gap: 12px; }
+body.t27 .stat-card::before { display: none; }
+body.t27 .stat-card:hover { transform: none; box-shadow: none; }
+body.t27 .stat-card.sc-blue { background: var(--t-acc-soft); }
+body.t27 .stat-card.sc-amber { background: var(--t-amber); }
+body.t27 .stat-card.sc-green { background: var(--t-green); }
+body.t27 .stat-icon { width: 48px; height: 48px; border-radius: 16px; background: #fff !important; font-size: 20px; }
+body.t27 .stat-icon.ic-blue { color: var(--t-acc); }
+body.t27 .stat-icon.ic-amber { color: var(--t-amber-ink); }
+body.t27 .stat-icon.ic-green { color: var(--t-green-ink); }
+body.t27 .stat-val { font-size: 30px; line-height: 36px; font-weight: 700; color: var(--t-ink); }
+body.t27 .stat-lbl { font-size: 14px; line-height: 20px; color: var(--t-mute); margin: 0; }
+body.t27 .sched-card { border: 1px solid var(--t-line); border-radius: 24px; box-shadow: none; }
+body.t27 .sched-card-head { background: #fff; border: 0; padding: 16px 16px 8px; }
+body.t27 .sched-card-title { font-size: 18px; line-height: 28px; font-weight: 600; color: var(--t-ink); }
+body.t27 .sched-card-title i { display: none; }
+body.t27 .sched-card-hint { font-size: 12px; line-height: 16px; color: var(--t-mute); }
+body.t27 .table-scroll-wrapper { padding: 0 8px 8px; }
+body.t27 .schedule-table { font-size: 12px; border-spacing: 2px; }
+body.t27 .schedule-table th, body.t27 .schedule-table td { border: 0; border-radius: 8px; padding: 8px 4px; }
+body.t27 .schedule-table th { background: transparent; color: var(--t-mute); font-size: 12px; font-weight: 600; letter-spacing: 0; }
+body.t27 .schedule-table th.sticky-col, body.t27 .schedule-table td.sticky-col { background: #fff; box-shadow: 4px 0 8px -6px rgba(15, 29, 53, .2); border-radius: 0; padding-left: 8px; }
+body.t27 .schedule-table td.sticky-col > div:first-child { font-size: 14px !important; line-height: 20px; font-weight: 600 !important; color: var(--t-ink) !important; }
+body.t27 .col-today-header { background: var(--t-acc) !important; color: #fff !important; border-radius: 8px; }
+body.t27 .col-today { background: var(--t-acc-soft) !important; }
+body.t27 .col-weekend { background: var(--t-sunk) !important; }
+body.t27 .col-weekend-header { color: var(--t-pink-ink) !important; }
+body.t27 .schedule-table tr.branch-row td { background: var(--t-sunk) !important; color: var(--t-ink); font-size: 14px; line-height: 20px; font-weight: 600; padding: 8px 12px; border-radius: 12px; }
+body.t27 .schedule-table tr.clickable-row:hover td { background-color: var(--t-acc-soft) !important; }
+body.t27 .schedule-table tr.clickable-row:hover td.sticky-col { background: #fff !important; }
+body.t27 .cell-working svg { color: var(--t-green-ink) !important; opacity: .35; }
+body.t27 .cell-working:hover svg { opacity: 1; }
+body.t27 .cell-off { background: var(--t-amber) !important; color: var(--t-amber-ink) !important; font-size: 12px; font-weight: 600; }
+body.t27 .cell-off-no-sub, body.t27 .cell-leave { background: var(--t-pink) !important; color: var(--t-pink-ink) !important; font-size: 12px; font-weight: 600; }
+body.t27 .cell-substituting { background: #ede7ff !important; color: #5b34c7 !important; font-size: 12px; font-weight: 600; }
+body.t27 .cell-compensatory { background: var(--t-sky) !important; color: var(--t-sky-ink) !important; font-size: 12px; font-weight: 600; }
+body.t27 .cell-worked-offday { background: var(--t-green) !important; color: var(--t-green-ink) !important; font-size: 12px; font-weight: 600; }
+body.t27 .cell-clickable { transition: background .3s var(--t-ease); }
+body.t27 .cell-clickable:hover { filter: none; box-shadow: inset 0 0 0 2px var(--t-acc); }
+body.t27 .cell-selected { outline: 0 !important; background: var(--t-acc-soft) !important; box-shadow: inset 0 0 0 2px var(--t-acc) !important; }
+body.t27 .cell-pending-edit { background: var(--t-amber) !important; border: 0 !important; box-shadow: inset 0 0 0 2px var(--t-amber-ink); }
+body.t27 .off-day-badge, body.t27 .sched-quota-badge { border-radius: 999px; font-size: 12px; line-height: 16px; padding: 2px 8px; border: 0; }
+body.t27 .off-day-badge { background: var(--t-sunk); color: var(--t-mute); }
+body.t27 .sched-quota-badge { background: var(--t-acc-soft); color: var(--t-acc); }
+body.t27 .off-day-badge.editable:hover, body.t27 .sched-quota-badge.editable:hover { background: var(--t-acc); color: #fff; box-shadow: none; }
+body.t27 .legend-sec { border: 1px solid var(--t-line); border-radius: 24px; box-shadow: none; padding: 16px; }
+body.t27 .legend-sec-title { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--t-ink); text-transform: none; letter-spacing: 0; }
+body.t27 .legend-sec-title i { display: none; }
+body.t27 .legend-item { border: 0; background: var(--t-sunk); border-radius: 999px; padding: 4px 12px 4px 4px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--t-ink); }
+body.t27 .legend-box { width: 24px; height: 24px; border-radius: 999px; border: 0 !important; }
+body.t27 .legend-note { font-size: 12px; line-height: 16px; color: var(--t-mute); border-top: 1px solid var(--t-line); padding-top: 12px; margin-top: 12px; }
+@media (max-width: 760px) {
+  body.t27 .sched-controls-bar { border-radius: 16px; }
+  body.t27 .view-toggle-group { width: 100%; }
+  body.t27 .btn-view-mode { flex: 1; }
+  body.t27 #sched-print { margin-left: 0 !important; width: 100%; }
+}
+  </style>
+  <style id="rentals-2027">
+/* ══ การเช่าและสัญญา 2027 ══════════════════════════════════════════ */
+body.t27 .rn27-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+body.t27 .rn27-add { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 8px 16px; border: 0; border-radius: 999px; background: var(--t-acc); color: #fff; font: inherit; font-size: 14px; line-height: 20px; font-weight: 600; cursor: pointer; transition: background .3s var(--t-ease), transform .5s var(--t-ease); }
+body.t27 .rn27-add:hover { background: var(--t-acc-hover); }
+body.t27 .rn27-add:active { transform: scale(.98); }
+body.t27 .rn27-add:focus-visible { outline: 2px solid var(--t-acc); outline-offset: 2px; }
+body.t27 .rn27-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+body.t27 .rn27-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; border: 2px solid transparent; border-radius: 24px; padding: 16px; font: inherit; cursor: pointer; transition: border-color .3s var(--t-ease), transform .5s var(--t-ease); }
+body.t27 .rn27-tile:disabled { cursor: default; }
+body.t27 .rn27-tile:not(:disabled):hover { border-color: currentColor; }
+body.t27 .rn27-tile:not(:disabled):active { transform: scale(.98); }
+body.t27 .rn27-tile:focus-visible { outline: 2px solid var(--t-acc); outline-offset: 2px; }
+body.t27 .rn27-tile.is-on { border-color: currentColor; }
+body.t27 .rn27-tile span { font-size: 14px; line-height: 20px; font-weight: 600; }
+body.t27 .rn27-tile b { font-size: 30px; line-height: 36px; font-weight: 700; color: var(--t-ink); }
+body.t27 .rn27-tile small { font-size: 12px; line-height: 16px; opacity: .85; }
+body.t27 .t-blue { background: var(--t-acc-soft); color: var(--t-acc); }
+body.t27 .t-mute { background: var(--t-sunk); color: var(--t-mute); }
+body.t27 .rn27-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+body.t27 .rn27-tools .ls27-search { min-width: 240px; height: 40px; }
+body.t27 .rn27-n { font-size: 12px; opacity: .7; }
+body.t27 .rn27-sel { height: 40px; border: 1px solid var(--t-line-strong); border-radius: 999px; background: #fff; padding: 0 16px; font: inherit; font-size: 14px; color: var(--t-ink); cursor: pointer; }
+body.t27 .rn27-sel:focus-visible { outline: 2px solid var(--t-acc); outline-offset: 2px; }
+body.t27 .rn27-list { display: flex; flex-direction: column; gap: 8px; }
+body.t27 .rn27-row { display: grid; grid-template-columns: 48px minmax(180px, 1.6fr) repeat(3, minmax(120px, 1fr)) minmax(96px, .7fr) auto; gap: 16px; align-items: center; background: #fff; border: 1px solid var(--t-line); border-radius: 24px; padding: 12px 16px; }
+body.t27 .rn27-ico { width: 48px; height: 48px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+body.t27 .rn27-main, body.t27 .rn27-col { display: flex; flex-direction: column; min-width: 0; }
+body.t27 .rn27-main b { font-size: 16px; line-height: 24px; font-weight: 600; color: var(--t-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.t27 .rn27-main small, body.t27 .rn27-col small { font-size: 12px; line-height: 16px; color: var(--t-mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.t27 .rn27-no { font-family: 'Geist Mono', monospace; background: var(--t-sunk); padding: 0 4px; border-radius: 4px; margin-right: 4px; }
+body.t27 .rn27-col span { font-size: 12px; line-height: 16px; color: var(--t-mute); }
+body.t27 .rn27-col b { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--t-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.t27 .rn27-cost b { font-size: 16px; line-height: 24px; }
+body.t27 .rn27-st { align-self: flex-start; margin-top: 2px; font-style: normal; font-size: 12px; line-height: 16px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+body.t27 .rn27-acts { display: flex; gap: 4px; align-items: center; }
+body.t27 .rn27-btn { display: inline-flex; align-items: center; gap: 4px; height: 40px; padding: 8px 12px; border: 1px solid var(--t-line-strong); border-radius: 999px; background: #fff; color: var(--t-ink); font: inherit; font-size: 14px; line-height: 20px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background .3s var(--t-ease); }
+body.t27 .rn27-btn:hover { background: var(--t-acc-soft); border-color: var(--t-acc-soft); color: var(--t-acc); }
+body.t27 .rn27-ib { width: 40px; height: 40px; border: 0; border-radius: 999px; background: transparent; color: var(--t-mute); font-size: 16px; cursor: pointer; transition: background .3s var(--t-ease), color .3s var(--t-ease); }
+body.t27 .rn27-ib:hover { background: var(--t-sunk); color: var(--t-ink); }
+body.t27 .rn27-ib.is-del:hover { background: var(--t-pink); color: var(--t-pink-ink); }
+body.t27 .rn27-btn:focus-visible, body.t27 .rn27-ib:focus-visible { outline: 2px solid var(--t-acc); outline-offset: 2px; }
+@media (max-width: 1280px) {
+  body.t27 .rn27-row { grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr) auto; }
+  body.t27 .rn27-row .rn27-col:nth-of-type(2) { display: none; }
+  body.t27 .rn27-cost { display: none; }
+}
+@media (max-width: 1024px) { body.t27 .rn27-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  body.t27 .rn27-row { grid-template-columns: 48px minmax(0, 1fr); gap: 12px; border-radius: 16px; }
+  body.t27 .rn27-row .rn27-col { grid-column: 2; }
+  body.t27 .rn27-row .rn27-col:nth-of-type(2), body.t27 .rn27-cost { display: flex; }
+  body.t27 .rn27-acts { grid-column: 1 / -1; justify-content: flex-end; border-top: 1px solid var(--t-line); padding-top: 8px; }
+  body.t27 .rn27-acts .rn27-btn { margin-right: auto; }
+  body.t27 .rn27-tools .ls27-search { flex-basis: 100%; }
+  body.t27 .rn27-sel { flex: 1; }
+  body.t27 .rn27-tile b { font-size: 24px; line-height: 32px; }
 }
   </style>
 </head>
@@ -11972,17 +12195,9 @@ async function api(req) {
       + '  }'
       + '</style>'
       + '<div class="schedule-container">'
-      + '  <div class="sched-hero">'
-      + '    <div class="sched-title-sec">'
-      + '      <div class="sched-hero-icon"><i class="bi bi-calendar-week-fill"></i></div>'
-      + '      <div>'
-      + '        <h2>ตารางปฏิบัติงานสาขา</h2>'
-      + '        <p>จัดตารางเวลาทำงาน 6 วัน หยุด 1 วัน · จัดพนักงานแทนอัตโนมัติ</p>'
-      + '      </div>'
-      + '    </div>'
-      + '  </div>'
+      + '  <div class="ot27-head"><div><h1>ตารางทำงานสาขา</h1><p>ทำงาน 6 วัน หยุด 1 วัน ระบบจัดคนแทนให้อัตโนมัติ กดช่องในตารางเพื่อแก้</p></div></div>'
       + '  <div class="sched-controls-bar">'
-      + '    <span class="sched-controls-label"><i class="bi bi-eye" style="margin-right:4px"></i>มุมมอง</span>'
+      + '    '
       + '    <div class="view-toggle-group">'
       + '      <button class="btn-view-mode active" data-mode="month"><i class="bi bi-calendar3"></i> รายเดือน</button>'
       + '      <button class="btn-view-mode" data-mode="week"><i class="bi bi-calendar-range"></i> รายสัปดาห์</button>'
@@ -13811,123 +14026,115 @@ async function api(req) {
   Routes['#/calendar'] = function () {
     if (!hasCap('calendar.view_own|calendar.view_department|calendar.view_all')) { toast('ไม่มีสิทธิ์', 'warning'); location.hash = '#/dashboard'; return; }
     var st = { month: _mkMonthKey(new Date()), scope: 'all' };
-    setPage('<div class="card" style="margin-bottom:14px"><div class="card-body" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'
-      + '<div style="flex:1;min-width:220px"><div style="font-weight:800;font-size:18px">ปฏิทินวันลาทั้งบริษัท</div><div style="font-size:12px;color:#64748b">ดูวันลาของทีมงานตามเดือน</div></div>'
-      + '<button class="btn btn-ghost" id="cal-prev"><i class="bi bi-chevron-left"></i></button>'
-      + '<div class="badge b-indigo" id="cal-month" style="font-size:13px;padding:8px 12px"></div>'
-      + '<button class="btn btn-ghost" id="cal-next"><i class="bi bi-chevron-right"></i></button>'
-      + '</div></div>'
-      + '<div id="cal-box">' + skBlocks(6, 100) + '</div>');
-    function render(data) {
-      var headers = ['อา','จ','อ','พ','พฤ','ศ','ส'];
-      var firstDow = data.days && data.days.length ? Number(data.days[0].dow || 0) : 0;
-      var leadingBlanks = '';
-      for (var bi = 0; bi < firstDow; bi++) leadingBlanks += '<div class="cal-day cal-day-blank" aria-hidden="true"></div>';
-      var legendTypes = [
-        { type: 'sick', tone: 'rose', label: 'ลาป่วย', svg: '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M12 2v20M2 12h20"/></svg>' },
-        { type: 'personal', tone: 'amber', label: 'ลากิจส่วนตัว', svg: '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>' },
-        { type: 'annual', tone: 'emerald', label: 'ลาพักร้อน', svg: '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M17.8 19.2 16 11l3.5-3.5A2.1 2.1 0 0 0 16.5 4L13 7.5l-8-1.8c-.7-.1-1.4.3-1.6 1L3 8.2c-.2.7.2 1.4.9 1.6l8 1.8-3.5 3.5-3.1-.7c-.5-.1-1.1.2-1.3.7l-.6.9c-.2.4-.1.9.3 1.1l4 2.1 2.1 4c.2.4.7.5 1.1.3l.9-.6c.5-.2.8-.8.7-1.3l-.7-3.1 3.5-3.5 1.8 8c.1.7.8 1.1 1.6.9l1.5-.4c.7-.2 1.1-.9 1-1.6Z"/></svg>' },
-        { type: 'maternity', tone: 'violet', label: 'ลาคลอด', svg: '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>' }
-      ];
-      var legend = '<div class="card" style="margin-bottom:14px"><div class="card-body" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">'
-        + '<span style="font-size:12px;font-weight:700;color:#64748b;margin-right:8px;"><i class="bi bi-info-circle-fill"></i> คำอธิบายสัญลักษณ์:</span>'
-        + legendTypes.map(function (item) {
-            return '<span class="badge b-' + item.tone + '" style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;font-size:11px;font-weight:600;">' + item.svg + ' ' + esc(item.label) + '</span>';
-          }).join('')
-        + '</div></div>';
-      var html = legend
-        + '<div class="card"><div class="card-body">'
-        + '<div class="cal-weekdays">'
-        + headers.map(function (h) { return '<div class="cal-weekday">' + h + '</div>'; }).join('')
-        + '</div>'
-        + '<div class="cal-grid">'
-        + leadingBlanks
-        + data.days.map(function (d) {
-            var itemHtml = d.items.map(function (it) {
-              var toneColor = ({
-                sick: 'rose',
-                personal: 'amber',
-                annual: 'emerald',
-                maternity: 'violet',
-                compensatory: 'sky',
-                work_offday: 'indigo'
-              })[it.leave_type] || 'slate';
+    var ui = { type: '', sel: '', data: null };
+    var seq = 0;
+    var TONE = { sick: 'pink', personal: 'amber', annual: 'green', maternity: 'violet', compensatory: 'sky', work_offday: 'sky' };
+    var todayIso = TH.iso(new Date());
+    var me = LMS.Store.user || {};
+    var canAll = me.role === 'admin' || me.role === 'hr' || hasCap('leave.view_all|leave.manage');
 
-              var svgIcon = '';
-              if (it.leave_type === 'sick') {
-                svgIcon = '<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M12 2v20M2 12h20"/></svg>';
-              } else if (it.leave_type === 'personal') {
-                svgIcon = '<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
-              } else if (it.leave_type === 'annual') {
-                svgIcon = '<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M17.8 19.2 16 11l3.5-3.5A2.1 2.1 0 0 0 16.5 4L13 7.5l-8-1.8c-.7-.1-1.4.3-1.6 1L3 8.2c-.2.7.2 1.4.9 1.6l8 1.8-3.5 3.5-3.1-.7c-.5-.1-1.1.2-1.3.7l-.6.9c-.2.4-.1.9.3 1.1l4 2.1 2.1 4c.2.4.7.5 1.1.3l.9-.6c.5-.2.8-.8.7-1.3l-.7-3.1 3.5-3.5 1.8 8c.1.7.8 1.1 1.6.9l1.5-.4c.7-.2 1.1-.9 1-1.6Z"/></svg>';
-              } else if (it.leave_type === 'maternity') {
-                svgIcon = '<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>';
-              } else if (it.leave_type === 'compensatory') {
-                svgIcon = '<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
-              } else if (it.leave_type === 'work_offday') {
-                svgIcon = '<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><rect width="20" height="14" x="2" y="7" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>';
-              } else {
-                svgIcon = '<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>';
-              }
+    setPage('<div class="ls27 cal27">'
+      + '<div class="ot27-head"><div><h1>ปฏิทินวันลา</h1><p>ใครลาวันไหน ทั้งบริษัท กดที่วันเพื่อดูรายชื่อ</p></div>'
+      + '  <div class="cal27-nav"><button type="button" class="ls27-clear" id="cal-today">วันนี้</button>'
+      + '  <div class="com27-month"><button type="button" class="com27-nav" id="cal-prev" aria-label="เดือนก่อน"><i class="bi bi-chevron-left"></i></button>'
+      + '  <b id="cal-month"></b>'
+      + '  <button type="button" class="com27-nav" id="cal-next" aria-label="เดือนถัดไป"><i class="bi bi-chevron-right"></i></button></div></div></div>'
+      + '<div class="ls27-chips" id="cal-chips"></div>'
+      + '<div class="cal27-wrap">'
+      + '  <section class="cal27-board" aria-label="ปฏิทิน"><div class="cal27-wd">' + ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'].map(function (h) { return '<span>' + h + '</span>'; }).join('') + '</div>'
+      + '  <div class="cal27-grid" id="cal-grid">' + Array(36).join('<div class="cal27-day is-sk"><span class="sk"></span></div>') + '</div></section>'
+      + '  <aside class="cal27-side" id="cal-side"></aside>'
+      + '</div>'
+      + '<div class="cal27-legend"><span class="t-pink">ลาป่วย</span><span class="t-amber">ลากิจ</span><span class="t-green">พักร้อน</span><span class="t-violet">ลาคลอด</span><span class="t-sky">อื่นๆ</span><span class="is-pend">เส้นประ = รออนุมัติ</span></div>'
+      + '</div>');
 
-              var statusSvg = it.status === 'approved'
-                ? '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0; vertical-align:middle; color:#10b981;"><polyline points="20 6 9 17 4 12"></polyline></svg>'
-                : '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0; vertical-align:middle; color:#d97706;"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>';
+    function items(d) { return (d.items || []).filter(function (it) { return !ui.type || it.leave_type === ui.type; }); }
+    function canOpen(it) { return canAll || String(it.requester_id) === String(me.id); }
 
-              var deptLabel = it.department ? ' · ' + it.department : '';
-              var tooltip = it.leave_type_label + ' (' + (it.status_label || '') + ')' + deptLabel;
-
-              var userRole = (LMS.Store.user && LMS.Store.user.role) || '';
-              var isSelf = (LMS.Store.user && String(it.requester_id) === String(LMS.Store.user.id));
-              var canViewDetail = userRole === 'admin' || userRole === 'hr' || hasCap('leave.view_all|leave.manage') || isSelf;
-
-              if (canViewDetail) {
-                return '<a href="#/leaves/view?id=' + esc(it.id) + '" class="badge b-' + toneColor + ' cal-leave-item" title="' + esc(tooltip) + '" style="display:flex;align-items:center;gap:5px;width:100%;margin-bottom:4px;padding:5px 8px;text-decoration:none;border-radius:6px;box-sizing:border-box;">'
-                  + svgIcon
-                  + '<span style="font-weight:700;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1;">' + esc(it.requester_name) + '</span>'
-                  + statusSvg
-                  + '</a>';
-              } else {
-                return '<div class="badge b-' + toneColor + ' cal-leave-item" title="' + esc(tooltip) + '" style="display:flex;align-items:center;gap:5px;width:100%;margin-bottom:4px;padding:5px 8px;border-radius:6px;box-sizing:border-box;cursor:default;opacity:0.95;">'
-                  + svgIcon
-                  + '<span style="font-weight:700;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1;">' + esc(it.requester_name) + '</span>'
-                  + statusSvg
-                  + '</div>';
-              }
-            }).join('');
-            var outer = 'background:#fff;';
-            var holidayHeader = '';
-            if (d.holiday_name) {
-              outer += 'background:#fff5f5;border-color:#fca5a5;';
-              holidayHeader = '<div style="font-size:11px;color:#dc2626;font-weight:700;margin-bottom:6px;display:flex;align-items:center;gap:4px" title="' + esc(d.holiday_name) + '"><i class="bi bi-gift-fill"></i> <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">' + esc(d.holiday_name) + '</span></div>';
-            } else if (d.weekend) {
-              outer += 'background:#f8fafc;';
-            }
-            var dateShort = String(d.date || '').slice(5);
-            return '<div class="cal-day" style="' + outer + '">'
-              + '<div class="cal-day-head">'
-              + '<strong>' + d.day + '</strong>'
-              + '<span>' + esc(dateShort || d.date) + '</span>'
-              + '</div>'
-              + holidayHeader
-              + itemHtml
-              + (d.count === 0 && !d.holiday_name ? '<div class="cal-empty"><i class="bi bi-calendar2-week"></i> ว่าง</div>' : '')
-              + '</div>';
-          }).join('')
-        + '</div></div></div>';
-      $('#cal-month').textContent = _monthLabel(data.month_key);
-      $('#cal-box').innerHTML = html;
+    function chips() {
+      var count = {}, labels = {}, all = 0;
+      (ui.data.days || []).forEach(function (d) { (d.items || []).forEach(function (it) { count[it.leave_type] = (count[it.leave_type] || 0) + 1; labels[it.leave_type] = it.leave_type_label; all++; }); });
+      var html = '<button type="button" data-cal-type=""' + (ui.type ? '' : ' class="is-on"') + '>ทั้งหมด <span>' + all + '</span></button>'
+        + Object.keys(count).map(function (k) { return '<button type="button" data-cal-type="' + esc(k) + '"' + (ui.type === k ? ' class="is-on"' : '') + '>' + esc(labels[k] || k) + ' <span>' + count[k] + '</span></button>'; }).join('');
+      $('#cal-chips').innerHTML = html;
+      $$('#cal-chips [data-cal-type]').forEach(function (b) { b.addEventListener('click', function () { ui.type = this.getAttribute('data-cal-type'); paint(); }); });
     }
+
+    function pill(it) {
+      return '<span class="cal27-pill t-' + (TONE[it.leave_type] || 'sky') + (it.status === 'approved' ? '' : ' is-pend') + '" title="' + esc(it.requester_name || '') + '">' + esc(String(it.requester_name || '-').trim().split(/\s+/)[0]) + '</span>';
+    }
+
+    function grid() {
+      var days = ui.data.days || [];
+      var lead = days.length ? Number(days[0].dow || 0) : 0;
+      var html = '';
+      for (var i = 0; i < lead; i++) html += '<div class="cal27-day is-blank" aria-hidden="true"></div>';
+      html += days.map(function (d) {
+        var list = items(d);
+        var cls = 'cal27-day' + (d.weekend ? ' is-weekend' : '') + (d.holiday_name ? ' is-holiday' : '') + (d.date === todayIso ? ' is-today' : '') + (d.date === ui.sel ? ' is-sel' : '') + (list.length ? ' has-leave' : '');
+        var more = list.length > 3 ? '<span class="cal27-more">+' + (list.length - 3) + ' คน</span>' : '';
+        var dots = list.slice(0, 5).map(function (it) { return '<i class="t-' + (TONE[it.leave_type] || 'sky') + '"></i>'; }).join('');
+        return '<button type="button" class="' + cls + '" data-cal-day="' + esc(d.date) + '" aria-label="' + esc(TH.date(d.date) + (list.length ? ' ลา ' + list.length + ' คน' : ' ไม่มีคนลา')) + '">'
+          + '<span class="cal27-num">' + d.day + '</span>'
+          + (d.holiday_name ? '<span class="cal27-hol">' + esc(d.holiday_name) + '</span>' : '')
+          + '<span class="cal27-pills">' + list.slice(0, 3).map(pill).join('') + more + '</span>'
+          + '<span class="cal27-dots">' + dots + '</span>'
+          + '</button>';
+      }).join('');
+      $('#cal-grid').innerHTML = html;
+      $$('#cal-grid [data-cal-day]').forEach(function (b) { b.addEventListener('click', function () { ui.sel = this.getAttribute('data-cal-day'); paint(); if (window.innerWidth <= 1024) $('#cal-side').scrollIntoView({ behavior: 'smooth', block: 'start' }); }); });
+    }
+
+    function side() {
+      var d = (ui.data.days || []).filter(function (x) { return x.date === ui.sel; })[0];
+      if (!d) { $('#cal-side').innerHTML = ''; return; }
+      var list = items(d);
+      var html = '<div class="cal27-side-head"><span>' + esc(TH.WEEKDAYS ? 'วัน' + TH.WEEKDAYS[new Date(d.date + 'T00:00:00').getDay()] : '') + '</span><b>' + esc(TH.date(d.date)) + '</b>'
+        + (d.holiday_name ? '<span class="cal27-hol-tag"><i class="bi bi-flag-fill"></i> ' + esc(d.holiday_name) + '</span>' : '') + '</div>';
+      if (!list.length) {
+        html += '<div class="cal27-none"><i class="bi bi-emoji-smile"></i><b>' + (ui.type ? 'ไม่มีใครลาประเภทนี้ในวันนี้' : 'ไม่มีใครลาวันนี้') + '</b><span>' + (ui.type ? 'กด "ทั้งหมด" เพื่อดูการลาทุกประเภท' : 'ทุกคนมาทำงานตามปกติ') + '</span></div>';
+      } else {
+        html += '<div class="cal27-count">ลา ' + list.length + ' คน</div><div class="cal27-list">' + list.map(function (it) {
+          var tone = TONE[it.leave_type] || 'sky';
+          var inner = '<span class="adm27-av t-' + tone + '">' + esc((it.requester_name || '?').charAt(0)) + '</span>'
+            + '<span class="cal27-who"><b>' + esc(it.requester_name || '-') + '</b><small>' + esc(it.leave_type_label || '') + (it.department ? ' · ' + esc(it.department) : '') + '</small></span>'
+            + '<span class="cal27-st' + (it.status === 'approved' ? ' is-ok' : '') + '">' + esc(it.status_label || it.status || '') + '</span>';
+          return canOpen(it) ? '<a class="cal27-row" href="#/leaves/view?id=' + esc(it.id) + '">' + inner + '<i class="bi bi-chevron-right"></i></a>' : '<div class="cal27-row">' + inner + '</div>';
+        }).join('') + '</div>';
+      }
+      $('#cal-side').innerHTML = html;
+    }
+
+    function paint() { chips(); grid(); side(); }
+
+    function pickDefault() {
+      var days = ui.data.days || [];
+      if (days.some(function (d) { return d.date === todayIso; })) return todayIso;
+      var first = days.filter(function (d) { return (d.items || []).length; })[0];
+      return first ? first.date : (days[0] && days[0].date) || '';
+    }
+
     function load() {
-      Spinner.show('กำลังโหลดปฏิทินทั้งบริษัท...', { stages: ['อ่านใบลาที่อนุมัติแล้ว','สรุปรายวัน','เตรียมมุมมอง'] });
-      st.scope = 'all';
+      var my = ++seq;
+      $('#cal-month').textContent = _monthLabel(st.month);
+      $('#cal-grid').classList.add('is-loading');
       call('calendar.month', st).then(function (r) {
-        Spinner.hide();
-        render(r);
-      }).catch(function (e) { Spinner.hide(); alertError('ผิดพลาด', e.message); });
+        if (my !== seq) return;
+        $('#cal-grid').classList.remove('is-loading');
+        ui.data = r || { days: [] };
+        $('#cal-month').textContent = _monthLabel(ui.data.month_key || st.month);
+        if (!(ui.data.days || []).some(function (d) { return d.date === ui.sel; })) ui.sel = pickDefault();
+        paint();
+      }).catch(function (e) {
+        if (my !== seq) return;
+        $('#cal-grid').classList.remove('is-loading');
+        $('#cal-grid').innerHTML = '<div class="d27-empty ls27-empty cal27-err"><i class="bi bi-wifi-off"></i><b>โหลดปฏิทินไม่สำเร็จ</b><span>' + esc(e.message || '') + '</span><button type="button" class="ls27-clear" id="cal-retry">ลองอีกครั้ง</button></div>';
+        $('#cal-retry').addEventListener('click', load);
+      });
     }
     $('#cal-prev').addEventListener('click', function () { st.month = _addMonthKey(st.month, -1); load(); });
     $('#cal-next').addEventListener('click', function () { st.month = _addMonthKey(st.month, 1); load(); });
+    $('#cal-today').addEventListener('click', function () { st.month = _mkMonthKey(new Date()); ui.sel = todayIso; load(); });
     load();
   };
 
@@ -15032,6 +15239,26 @@ async function api(req) {
           bankNumberInput.value = '';
           bankHolderInput.value = '';
           if (savedSelect) savedSelect.value = '';
+          // ยังไม่ได้ตั้งบัญชีในโปรไฟล์ → ใช้บัญชีจากใบเบิกล่าสุดของตัวเอง
+          call('expense.list', {}).then(function (r) {
+            var mine = (r && r.items || []).filter(function (x) { return String(x.created_by) === String(curUser.id) && String(x.bank_account || '').trim(); })[0];
+            if (!mine || bankNumberInput.value || bankInputWrap.style.display !== 'none') return;
+            var b = { bank: '', number: '', name: '' }, raw = String(mine.bank_account).trim();
+            if (raw.indexOf('{') === 0) { try { var o = JSON.parse(raw); b.bank = o.bank || ''; b.number = o.number || ''; b.name = o.name || ''; } catch (e) { b.bank = raw; } } else { b.bank = raw; }
+            bankToggle.textContent = 'ลบเลขบัญชี';
+            bankToggle.style.borderColor = '#fca5a5';
+            bankToggle.style.color = '#ef4444';
+            bankInputWrap.style.display = 'block';
+            ensureOption(bankNameInput, b.bank);
+            bankNameInput.value = b.bank;
+            bankNumberInput.value = b.number;
+            bankHolderInput.value = b.name;
+            if (savedSelect) savedSelect.value = '__custom__';
+            var note = document.createElement('div');
+            note.className = 'ef27-bank-note';
+            note.innerHTML = '<i class="bi bi-clock-history"></i> ใช้บัญชีจากใบเบิกล่าสุด <a href="#/profile">บันทึกไว้ในโปรไฟล์</a> เพื่อเลือกได้ทุกครั้ง';
+            bankInputWrap.insertBefore(note, bankInputWrap.firstChild);
+          }).catch(function () {});
         }
       }
 
@@ -16950,118 +17177,48 @@ async function api(req) {
 
     function renderPage() {
       var allItems = getRentalsData();
-
-      var totalCnt = allItems.length;
-      var empCnt = 0, offCnt = 0, expiringCnt = 0, expiredCnt = 0, totalCost = 0;
-
+      var cnt = { all: allItems.length, employee: 0, office: 0, expiring_soon: 0, expired: 0 }, totalCost = 0;
       allItems.forEach(function (x) {
         var meta = calcItemMeta(x);
-        if (x.type === 'employee') empCnt++;
-        if (x.type === 'office') offCnt++;
-        if (meta.computedStatus === 'expiring_soon') expiringCnt++;
-        if (meta.computedStatus === 'expired') expiredCnt++;
+        if (x.type === 'employee') cnt.employee++;
+        if (x.type === 'office') cnt.office++;
+        if (cnt[meta.computedStatus] !== undefined) cnt[meta.computedStatus]++;
         totalCost += Number(x.monthly_cost || 0);
       });
-
-      var categories = Array.from(new Set(allItems.map(function(x){ return x.category; }))).filter(Boolean);
-
-      var html = '<div class="rentals-container" style="max-width:1400px; margin:0 auto; padding-bottom:40px;">'
-        + '<div class="card" style="margin-bottom:16px; background:#ffffff !important; border:1px solid #e2e8f0 !important; color:#0f172a !important; border-radius:18px; box-shadow:0 4px 20px rgba(0,0,0,0.04);">'
-        + '  <div class="card-body" style="padding:22px 24px;">'
-        + '    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px;">'
-        + '      <div style="display:flex; align-items:center; gap:14px;">'
-        + '        <div style="width:48px; height:48px; border-radius:14px; background:linear-gradient(135deg,#3b82f6,#6366f1); display:flex; align-items:center; justify-content:center; color:#fff; font-size:24px; box-shadow:0 6px 18px rgba(99,102,241,0.3);">'
-        + '          <i class="bi bi-calendar-range-fill"></i>'
-        + '        </div>'
-        + '        <div>'
-        + '          <h2 style="margin:0; font-size:20px; font-weight:800; color:#0f172a !important;">การเช่า & วันหมดอายุ (Rentals & Expiries)</h2>'
-        + '          <div style="font-size:13px; color:#64748b !important; margin-top:2px;">ระบบบริหารจัดการสัญญาเช่า ซอฟต์แวร์ และติดตามวันหมดอายุทรัพย์สินพนักงานและสำนักงาน</div>'
-        + '        </div>'
-        + '      </div>'
-        + '      <div style="display:flex; gap:10px; flex-wrap:wrap;">'
-        + '        <button class="btn btn-outline" id="rnt-btn-export" style="border-color:#cbd5e1; color:#334155; font-weight:600;"><i class="bi bi-download"></i> ส่งออกข้อมูล (CSV)</button>'
-        + '        <button class="btn btn-primary" id="rnt-btn-add" style="background:linear-gradient(135deg,#6366f1,#8b5cf6); border:none; font-weight:700; box-shadow:0 6px 20px rgba(99,102,241,0.35);"><i class="bi bi-plus-lg"></i> เพิ่มรายการเช่า / สัญญา</button>'
-        + '      </div>'
-        + '    </div>'
-
-        + '    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:14px; margin-top:22px;">'
-        + '      <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:14px; padding:14px 16px;">'
-        + '        <div style="font-size:12px; color:#64748b; font-weight:600; display:flex; justify-content:space-between; align-items:center;">'
-        + '          <span>รายการเช่าทั้งหมด</span><i class="bi bi-box-seam" style="color:#3b82f6; font-size:16px;"></i>'
-        + '        </div>'
-        + '        <div style="font-size:26px; font-weight:800; color:#0f172a; margin-top:4px;">' + totalCnt + ' <span style="font-size:13px; font-weight:500; color:#64748b">รายการ</span></div>'
-        + '        <div style="font-size:11px; color:#64748b; margin-top:2px;">พนักงาน ' + empCnt + ' · สำนักงาน ' + offCnt + '</div>'
-        + '      </div>'
-
-        + '      <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:14px; padding:14px 16px;">'
-        + '        <div style="font-size:12px; color:#b45309; font-weight:600; display:flex; justify-content:space-between; align-items:center;">'
-        + '          <span>ใกล้หมดอายุ (≤ 60 วัน)</span><i class="bi bi-exclamation-triangle-fill" style="color:#d97706; font-size:16px;"></i>'
-        + '        </div>'
-        + '        <div style="font-size:26px; font-weight:800; color:#d97706; margin-top:4px;">' + expiringCnt + ' <span style="font-size:13px; font-weight:500; color:#b45309">รายการ</span></div>'
-        + '        <div style="font-size:11px; color:#b45309; margin-top:2px;">ต้องเตรียมดำเนินการต่อสัญญา</div>'
-        + '      </div>'
-
-        + '      <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:14px; padding:14px 16px;">'
-        + '        <div style="font-size:12px; color:#991b1b; font-weight:600; display:flex; justify-content:space-between; align-items:center;">'
-        + '          <span>หมดอายุแล้ว</span><i class="bi bi-x-circle-fill" style="color:#dc2626; font-size:16px;"></i>'
-        + '        </div>'
-        + '        <div style="font-size:26px; font-weight:800; color:#dc2626; margin-top:4px;">' + expiredCnt + ' <span style="font-size:13px; font-weight:500; color:#991b1b">รายการ</span></div>'
-        + '        <div style="font-size:11px; color:#991b1b; margin-top:2px;">เกินกำหนดการต่อสัญญา</div>'
-        + '      </div>'
-
-        + '      <div style="background:#ecfdf5; border:1px solid #a7f3d0; border-radius:14px; padding:14px 16px;">'
-        + '        <div style="font-size:12px; color:#047857; font-weight:600; display:flex; justify-content:space-between; align-items:center;">'
-        + '          <span>ค่าเช่ารวม / เดือน</span><i class="bi bi-cash-stack" style="color:#059669; font-size:16px;"></i>'
-        + '        </div>'
-        + '        <div style="font-size:24px; font-weight:800; color:#059669; margin-top:4px;">฿' + totalCost.toLocaleString() + '</div>'
-        + '        <div style="font-size:11px; color:#047857; margin-top:2px;">ภาระผูกพันคงที่ต่อเดือน</div>'
-        + '      </div>'
-        + '    </div>'
-        + '  </div>'
+      var categories = Array.from(new Set(allItems.map(function (x) { return x.category; }))).filter(Boolean);
+      function tile(st, tone, label, val, sub) {
+        var on = st && rentalsState.status === st;
+        return '<button type="button" class="rn27-tile t-' + tone + (on ? ' is-on' : '') + '"' + (st ? ' data-rn-st="' + st + '"' : ' disabled') + '>'
+          + '<span>' + label + '</span><b>' + val + '</b><small>' + sub + '</small></button>';
+      }
+      function seg(type, label, n) {
+        return '<button type="button" role="tab" data-rn-type="' + type + '" aria-selected="' + (rentalsState.type === type) + '"' + (rentalsState.type === type ? ' class="is-on"' : '') + '>' + label + ' <span class="rn27-n">' + n + '</span></button>';
+      }
+      var html = '<div class="ls27 rn27">'
+        + '<div class="ot27-head"><div><h1>การเช่าและสัญญา</h1><p>ติดตามสัญญาเช่า ซอฟต์แวร์ และวันหมดอายุ ระบบเตือนก่อนหมดอายุ</p></div>'
+        + '  <div class="rn27-actions"><button type="button" class="ls27-clear" id="rnt-btn-export"><i class="bi bi-download"></i> ส่งออก CSV</button>'
+        + '  <button type="button" class="rn27-add" id="rnt-btn-add"><i class="bi bi-plus-lg"></i> เพิ่มรายการ</button></div></div>'
+        + '<div class="rn27-tiles">'
+        + tile('', 'blue', 'รายการทั้งหมด', cnt.all, 'พนักงาน ' + cnt.employee + ' · สำนักงาน ' + cnt.office)
+        + tile('expiring_soon', 'amber', 'ใกล้หมดอายุ', cnt.expiring_soon, 'ภายใน 60 วัน ควรเตรียมต่อสัญญา')
+        + tile('expired', 'pink', 'หมดอายุแล้ว', cnt.expired, 'เกินกำหนดต่อสัญญา')
+        + tile('', 'green', 'ค่าเช่ารวมต่อเดือน', '฿' + totalCost.toLocaleString(), 'ค่าใช้จ่ายคงที่ทุกเดือน')
         + '</div>'
-
-        + '<div class="card" style="margin-bottom:16px; border-radius:16px; background:#ffffff !important; border:1px solid #e2e8f0 !important;">'
-        + '  <div class="card-body" style="padding:16px; display:flex; flex-direction:column; gap:12px;">'
-        + '    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">'
-        + '      <div class="btn-group" style="display:inline-flex; background:rgba(0,0,0,0.04); padding:3px; border-radius:10px;">'
-        + '        <button class="btn btn-sm ' + (rentalsState.type === 'all' ? 'btn-primary' : 'btn-ghost') + '" id="tab-type-all" style="border-radius:8px; font-weight:600;">ทั้งหมด (' + totalCnt + ')</button>'
-        + '        <button class="btn btn-sm ' + (rentalsState.type === 'employee' ? 'btn-primary' : 'btn-ghost') + '" id="tab-type-emp" style="border-radius:8px; font-weight:600;"><i class="bi bi-person-fill"></i> รายการพนักงาน (' + empCnt + ')</button>'
-        + '        <button class="btn btn-sm ' + (rentalsState.type === 'office' ? 'btn-primary' : 'btn-ghost') + '" id="tab-type-off" style="border-radius:8px; font-weight:600;"><i class="bi bi-building"></i> ระบบสำนักงาน (' + offCnt + ')</button>'
-        + '      </div>'
-
-        + '      <div style="display:flex; gap:6px; align-items:center;">'
-        + '        <span style="font-size:12px; color:#64748b; font-weight:600;">มุมมอง:</span>'
-        + '        <button class="btn btn-sm ' + (rentalsState.viewMode === 'table' ? 'btn-primary' : 'btn-ghost') + '" id="btn-view-table" title="ตารางข้อมูล"><i class="bi bi-table"></i> ตาราง</button>'
-        + '        <button class="btn btn-sm ' + (rentalsState.viewMode === 'card' ? 'btn-primary' : 'btn-ghost') + '" id="btn-view-card" title="การ์ดสรุป"><i class="bi bi-grid-fill"></i> การ์ด</button>'
-        + '      </div>'
-        + '    </div>'
-
-        + '    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">'
-        + '      <div style="flex:1; min-width:240px; position:relative;">'
-        + '        <input type="text" class="input" id="rnt-search" placeholder="ค้นหาชื่อรายการ, ผู้ถือครอง, เลขที่สัญญา, Vendor..." value="' + esc(rentalsState.q) + '" style="padding-left:36px;">'
-        + '        <i class="bi bi-search" style="position:absolute; left:12px; top:50%; transform:translateY(-50%); color:#94a3b8;"></i>'
-        + '      </div>'
-        + '      <select class="select" id="rnt-status-filter" style="max-width:180px;">'
-        + '        <option value="">ทุกสถานะ</option>'
-        + '        <option value="active"' + (rentalsState.status === 'active' ? ' selected' : '') + '>🟢 ใช้งานปกติ</option>'
-        + '        <option value="expiring_soon"' + (rentalsState.status === 'expiring_soon' ? ' selected' : '') + '>🟡 ใกล้หมดอายุ</option>'
-        + '        <option value="expired"' + (rentalsState.status === 'expired' ? ' selected' : '') + '>🔴 หมดอายุแล้ว</option>'
-        + '        <option value="renewed"' + (rentalsState.status === 'renewed' ? ' selected' : '') + '>🔵 ต่อสัญญาแล้ว</option>'
-        + '        <option value="terminated"' + (rentalsState.status === 'terminated' ? ' selected' : '') + '>⚪ ยกเลิกการเช่า</option>'
-        + '      </select>'
-        + '      <select class="select" id="rnt-category-filter" style="max-width:200px;">'
-        + '        <option value="">ทุกหมวดหมู่</option>'
-        + categories.map(function (c) {
-            return '<option value="' + esc(c) + '"' + (rentalsState.category === c ? ' selected' : '') + '>' + esc(c) + '</option>';
+        + '<div class="rn27-tools">'
+        + '  <div class="d27-seg" role="tablist" aria-label="ประเภท">' + seg('all', 'ทั้งหมด', cnt.all) + seg('employee', 'พนักงาน', cnt.employee) + seg('office', 'สำนักงาน', cnt.office) + '</div>'
+        + '  <label class="ls27-search"><i class="bi bi-search"></i><input type="search" id="rnt-search" placeholder="ค้นหาชื่อรายการ ผู้ถือครอง เลขที่สัญญา หรือผู้ให้บริการ" aria-label="ค้นหา" value="' + esc(rentalsState.q) + '"></label>'
+        + '  <select class="rn27-sel" id="rnt-status-filter" aria-label="สถานะ">'
+        + '    <option value="">ทุกสถานะ</option>'
+        + [['active', 'ใช้งานปกติ'], ['expiring_soon', 'ใกล้หมดอายุ'], ['expired', 'หมดอายุแล้ว'], ['renewed', 'ต่อสัญญาแล้ว'], ['terminated', 'ยกเลิกการเช่า']].map(function (o) {
+            return '<option value="' + o[0] + '"' + (rentalsState.status === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
           }).join('')
-        + '      </select>'
-        + '    </div>'
-        + '  </div>'
+        + '  </select>'
+        + '  <select class="rn27-sel" id="rnt-category-filter" aria-label="หมวดหมู่"><option value="">ทุกหมวดหมู่</option>'
+        + categories.map(function (c) { return '<option value="' + esc(c) + '"' + (rentalsState.category === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('')
+        + '  </select>'
         + '</div>'
-
         + '<div id="rnt-content-area"></div>'
         + '</div>';
-
       setPage(html);
       wireEvents();
       renderContent();
@@ -17076,13 +17233,8 @@ async function api(req) {
         if (rentalsState.category && item.category !== rentalsState.category) return false;
         if (rentalsState.q) {
           var q = rentalsState.q.toLowerCase();
-          var match = (item.name || '').toLowerCase().indexOf(q) >= 0 ||
-                      (item.holder_name || '').toLowerCase().indexOf(q) >= 0 ||
-                      (item.contract_no || '').toLowerCase().indexOf(q) >= 0 ||
-                      (item.vendor_name || '').toLowerCase().indexOf(q) >= 0 ||
-                      (item.department || '').toLowerCase().indexOf(q) >= 0 ||
-                      (item.notes || '').toLowerCase().indexOf(q) >= 0;
-          if (!match) return false;
+          var hay = [item.name, item.holder_name, item.contract_no, item.vendor_name, item.department, item.notes].join(' ').toLowerCase();
+          if (hay.indexOf(q) < 0) return false;
         }
         return true;
       });
@@ -17091,147 +17243,52 @@ async function api(req) {
     function renderContent() {
       var container = $('#rnt-content-area');
       if (!container) return;
-
       var items = getFilteredItems();
-      if (items.length === 0) {
-        container.innerHTML = '<div class="card" style="text-align:center; padding:50px 20px; border-radius:16px; background:#ffffff !important; border:1px solid #e2e8f0 !important;">'
-          + '<div style="font-size:48px; color:#cbd5e1; margin-bottom:12px;"><i class="bi bi-box-seam"></i></div>'
-          + '<h4 style="font-size:16px; font-weight:700; color:#475569; margin:0 0 6px;">ไม่พบรายการเช่าตามเงื่อนไขที่เลือก</h4>'
-          + '<p style="font-size:13px; color:#94a3b8; margin:0;">ลองปรับเปลี่ยนคำค้นหา หรือกดเพิ่มรายการเช่าใหม่</p>'
-          + '</div>';
+      if (!items.length) {
+        var any = getRentalsData().length > 0;
+        container.innerHTML = '<div class="d27-empty ls27-empty"><i class="bi bi-box-seam"></i><b>' + (any ? 'ไม่พบรายการตามเงื่อนไขที่เลือก' : 'ยังไม่มีรายการเช่า') + '</b>'
+          + '<span>' + (any ? 'ลองเปลี่ยนคำค้นหาหรือตัวกรอง' : 'เพิ่มสัญญาเช่า ซอฟต์แวร์ หรืออุปกรณ์ เพื่อให้ระบบเตือนก่อนหมดอายุ') + '</span>'
+          + (any ? '' : '<button type="button" class="rn27-add" id="rnt-empty-add"><i class="bi bi-plus-lg"></i> เพิ่มรายการแรก</button>') + '</div>';
+        if ($('#rnt-empty-add')) $('#rnt-empty-add').addEventListener('click', function () { openAddEditRentalModal(null); });
         return;
       }
-
-      if (rentalsState.viewMode === 'table') {
-        renderTable(container, items);
-      } else {
-        renderCards(container, items);
-      }
+      renderCards(container, items);
     }
 
-    function renderTable(container, items) {
-      var rows = items.map(function (item) {
-        var meta = calcItemMeta(item);
-        var typeBadge = item.type === 'employee' 
-          ? '<span class="badge b-info" style="font-size:11px;"><i class="bi bi-person"></i> พนักงาน</span>' 
-          : '<span class="badge b-purple" style="font-size:11px;"><i class="bi bi-building"></i> สำนักงาน</span>';
-
-        return '<tr>'
-          + '  <td>'
-          + '    <div style="font-weight:700; font-size:14px; color:#1e293b;">' + esc(item.name) + '</div>'
-          + '    <div style="font-size:12px; color:#64748b; margin-top:2px;">'
-          + '      <span style="font-family:monospace; background:rgba(0,0,0,0.04); padding:2px 6px; border-radius:4px;">' + esc(item.contract_no || '-') + '</span>'
-          + '    </div>'
-          + '  </td>'
-          + '  <td>'
-          + '    <div>' + typeBadge + '</div>'
-          + '    <div style="font-size:12px; color:#64748b; margin-top:4px;">' + esc(item.category || '-') + '</div>'
-          + '  </td>'
-          + '  <td>'
-          + '    <div style="font-weight:600; font-size:13px;">' + esc(item.holder_name || '-') + '</div>'
-          + '    <div style="font-size:11px; color:#94a3b8;">' + esc(item.department || '-') + '</div>'
-          + '  </td>'
-          + '  <td>'
-          + '    <div style="font-size:13px; font-weight:600;">' + esc(item.vendor_name || '-') + '</div>'
-          + '    <div style="font-size:11px; color:#94a3b8;">' + esc(item.vendor_contact || '-') + '</div>'
-          + '  </td>'
-          + '  <td>'
-          + '    <div style="font-weight:700; font-size:13px;">' + formatDate(item.end_date) + '</div>'
-          + '    <div style="margin-top:4px;"><span class="' + meta.badgeClass + '"><i class="bi bi-' + meta.icon + '"></i> ' + esc(meta.badgeText) + '</span></div>'
-          + '  </td>'
-          + '  <td style="text-align:right;">'
-          + '    <div style="font-weight:800; font-size:14px; color:#0f172a;">฿' + Number(item.monthly_cost || 0).toLocaleString() + '</div>'
-          + '    <div style="font-size:10px; color:#94a3b8;">/' + (item.payment_cycle === 'yearly' ? 'ปี' : 'เดือน') + '</div>'
-          + '  </td>'
-          + '  <td style="text-align:right;">'
-          + '    <div style="display:inline-flex; gap:4px;">'
-          + '      <button class="btn btn-sm btn-ghost rnt-act-detail" data-id="' + item.id + '" title="ดูรายละเอียด"><i class="bi bi-eye-fill"></i></button>'
-          + '      <button class="btn btn-sm btn-outline rnt-act-renew" data-id="' + item.id + '" title="ต่อสัญญา" style="color:#6366f1; border-color:#c7d2fe;"><i class="bi bi-arrow-repeat"></i> ต่อสัญญา</button>'
-          + '      <button class="btn btn-sm btn-ghost rnt-act-edit" data-id="' + item.id + '" title="แก้ไข"><i class="bi bi-pencil-fill"></i></button>'
-          + '      <button class="btn btn-sm btn-ghost rnt-act-del" data-id="' + item.id + '" style="color:#ef4444;" title="ลบ"><i class="bi bi-trash-fill"></i></button>'
-          + '    </div>'
-          + '  </td>'
-          + '</tr>';
-      }).join('');
-
-      container.innerHTML = '<div class="card" style="border-radius:16px; overflow:hidden; background:#ffffff !important; border:1px solid #e2e8f0 !important;">'
-        + '<div class="table-responsive">'
-        + '  <table class="table" style="margin:0; width:100%; vertical-align:middle;">'
-        + '    <thead>'
-        + '      <tr style="background:rgba(0,0,0,0.02); border-bottom:2px solid rgba(0,0,0,0.05); font-size:12px; color:#64748b;">'
-        + '        <th>รายการ / สัญญา</th>'
-        + '        <th>ประเภท / หมวดหมู่</th>'
-        + '        <th>ผู้รับผิดชอบ / แผนก</th>'
-        + '        <th>ผู้ให้บริการ (Vendor)</th>'
-        + '        <th>วันหมดอายุ & สถานะ</th>'
-        + '        <th style="text-align:right;">ค่าเช่า</th>'
-        + '        <th style="text-align:right;">จัดการ</th>'
-        + '      </tr>'
-        + '    </thead>'
-        + '    <tbody>' + rows + '</tbody>'
-        + '  </table>'
-        + '</div>'
-        + '</div>';
-
-      wireActionButtons(container);
-    }
+    function renderTable(container, items) { renderCards(container, items); }
 
     function renderCards(container, items) {
-      var cardsHtml = items.map(function (item) {
+      var TONE = { active: 'green', expiring_soon: 'amber', expired: 'pink', renewed: 'blue', terminated: 'mute' };
+      container.innerHTML = '<div class="rn27-list">' + items.map(function (item) {
         var meta = calcItemMeta(item);
-        var typeBadge = item.type === 'employee' 
-          ? '<span class="badge b-info" style="font-size:11px;"><i class="bi bi-person"></i> พนักงาน</span>' 
-          : '<span class="badge b-purple" style="font-size:11px;"><i class="bi bi-building"></i> สำนักงาน</span>';
-
-        return '<div class="card" style="border-radius:16px; background:#ffffff !important; border:1px solid #e2e8f0 !important; transition:transform 0.2s, box-shadow 0.2s; display:flex; flex-direction:column; justify-content:space-between;" onmouseover="this.style.transform=\'translateY(-2px)\';this.style.boxShadow=\'0 10px 25px rgba(0,0,0,0.08)\';" onmouseout="this.style.transform=\'none\';this.style.boxShadow=\'none\';">'
-          + '  <div class="card-body" style="padding:18px;">'
-          + '    <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px;">'
-          + '      <div>' + typeBadge + ' <span style="font-size:11px; color:#64748b; font-weight:600; margin-left:6px;">' + esc(item.category || '') + '</span></div>'
-          + '      <span class="' + meta.badgeClass + '"><i class="bi bi-' + meta.icon + '"></i> ' + esc(meta.badgeText) + '</span>'
-          + '    </div>'
-
-          + '    <h3 style="font-size:15px; font-weight:800; color:#0f172a; margin:0 0 4px; line-height:1.3;">' + esc(item.name) + '</h3>'
-          + '    <div style="font-size:11px; font-family:monospace; color:#64748b; margin-bottom:12px;">เลขที่: ' + esc(item.contract_no || '-') + '</div>'
-
-          + '    <div style="background:rgba(0,0,0,0.02); border-radius:10px; padding:10px; font-size:12px; margin-bottom:14px; display:flex; flex-direction:column; gap:6px;">'
-          + '      <div style="display:flex; justify-content:space-between;"><span style="color:#64748b;">ผู้ถือครอง:</span><strong style="color:#334155;">' + esc(item.holder_name || '-') + ' (' + esc(item.department || '-') + ')</strong></div>'
-          + '      <div style="display:flex; justify-content:space-between;"><span style="color:#64748b;">Vendor:</span><span style="color:#334155;">' + esc(item.vendor_name || '-') + '</span></div>'
-          + '      <div style="display:flex; justify-content:space-between;"><span style="color:#64748b;">วันหมดอายุ:</span><strong style="color:#0f172a;">' + formatDate(item.end_date) + '</strong></div>'
-          + '    </div>'
-
-          + '    <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid rgba(0,0,0,0.06); padding-top:10px;">'
-          + '      <div>'
-          + '        <div style="font-size:10px; color:#94a3b8;">ค่าเช่าต่อเดือน</div>'
-          + '        <div style="font-size:16px; font-weight:800; color:#10b981;">฿' + Number(item.monthly_cost || 0).toLocaleString() + '</div>'
-          + '      </div>'
-          + '      <div style="display:flex; gap:6px;">'
-          + '        <button class="btn btn-sm btn-ghost rnt-act-detail" data-id="' + item.id + '" title="ดูรายละเอียด"><i class="bi bi-eye-fill"></i></button>'
-          + '        <button class="btn btn-sm btn-primary rnt-act-renew" data-id="' + item.id + '" style="background:linear-gradient(135deg,#6366f1,#8b5cf6); border:none;" title="ต่อสัญญา"><i class="bi bi-arrow-repeat"></i> ต่อสัญญา</button>'
-          + '        <button class="btn btn-sm btn-ghost rnt-act-edit" data-id="' + item.id + '" title="แก้ไข"><i class="bi bi-pencil-fill"></i></button>'
-          + '        <button class="btn btn-sm btn-ghost rnt-act-del" data-id="' + item.id + '" style="color:#ef4444;" title="ลบ"><i class="bi bi-trash-fill"></i></button>'
-          + '      </div>'
-          + '    </div>'
-          + '  </div>'
-          + '</div>';
-      }).join('');
-
-      container.innerHTML = '<div style="display:grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap:16px;">' + cardsHtml + '</div>';
-
+        var tone = TONE[meta.computedStatus] || 'mute';
+        var isEmp = item.type === 'employee';
+        return '<article class="rn27-row">'
+          + '<span class="rn27-ico t-' + (isEmp ? 'blue' : 'violet') + '"><i class="bi bi-' + (isEmp ? 'person' : 'building') + '"></i></span>'
+          + '<div class="rn27-main"><b>' + esc(item.name || '-') + '</b>'
+          + '<small>' + (item.contract_no ? '<span class="rn27-no">' + esc(item.contract_no) + '</span>' : '') + esc([item.category, isEmp ? 'พนักงาน' : 'สำนักงาน'].filter(Boolean).join(' · ')) + '</small></div>'
+          + '<div class="rn27-col"><span>ผู้ถือครอง</span><b>' + esc(item.holder_name || '-') + '</b><small>' + esc(item.department || '') + '</small></div>'
+          + '<div class="rn27-col"><span>ผู้ให้บริการ</span><b>' + esc(item.vendor_name || '-') + '</b><small>' + esc(item.vendor_contact || '') + '</small></div>'
+          + '<div class="rn27-col"><span>หมดอายุ</span><b>' + formatDate(item.end_date) + '</b><em class="rn27-st t-' + tone + '">' + esc(meta.badgeText) + '</em></div>'
+          + '<div class="rn27-col rn27-cost"><span>ค่าเช่า</span><b>฿' + Number(item.monthly_cost || 0).toLocaleString() + '</b><small>ต่อ' + (item.payment_cycle === 'yearly' ? 'ปี' : 'เดือน') + '</small></div>'
+          + '<div class="rn27-acts">'
+          + '  <button type="button" class="rn27-btn rnt-act-renew" data-id="' + esc(item.id) + '"><i class="bi bi-arrow-repeat"></i> ต่อสัญญา</button>'
+          + '  <button type="button" class="rn27-ib rnt-act-detail" data-id="' + esc(item.id) + '" aria-label="ดูรายละเอียด" title="ดูรายละเอียด"><i class="bi bi-eye"></i></button>'
+          + '  <button type="button" class="rn27-ib rnt-act-edit" data-id="' + esc(item.id) + '" aria-label="แก้ไข" title="แก้ไข"><i class="bi bi-pencil"></i></button>'
+          + '  <button type="button" class="rn27-ib is-del rnt-act-del" data-id="' + esc(item.id) + '" aria-label="ลบ" title="ลบ"><i class="bi bi-trash"></i></button>'
+          + '</div>'
+          + '</article>';
+      }).join('') + '</div>';
       wireActionButtons(container);
     }
 
     function wireEvents() {
-      $('#tab-type-all').addEventListener('click', function () { rentalsState.type = 'all'; renderPage(); });
-      $('#tab-type-emp').addEventListener('click', function () { rentalsState.type = 'employee'; renderPage(); });
-      $('#tab-type-off').addEventListener('click', function () { rentalsState.type = 'office'; renderPage(); });
-
-      $('#btn-view-table').addEventListener('click', function () { rentalsState.viewMode = 'table'; renderPage(); });
-      $('#btn-view-card').addEventListener('click', function () { rentalsState.viewMode = 'card'; renderPage(); });
-
-      $('#rnt-search').addEventListener('input', function (e) { rentalsState.q = e.target.value; renderContent(); });
-      $('#rnt-status-filter').addEventListener('change', function (e) { rentalsState.status = e.target.value; renderContent(); });
+      $$('[data-rn-type]').forEach(function (b) { b.addEventListener('click', function () { rentalsState.type = this.getAttribute('data-rn-type'); renderPage(); }); });
+      $$('[data-rn-st]').forEach(function (b) { b.addEventListener('click', function () { var s = this.getAttribute('data-rn-st'); rentalsState.status = rentalsState.status === s ? '' : s; renderPage(); }); });
+      var qt;
+      $('#rnt-search').addEventListener('input', function (e) { clearTimeout(qt); var v = e.target.value; qt = setTimeout(function () { rentalsState.q = v; renderContent(); }, 200); });
+      $('#rnt-status-filter').addEventListener('change', function (e) { rentalsState.status = e.target.value; renderPage(); });
       $('#rnt-category-filter').addEventListener('change', function (e) { rentalsState.category = e.target.value; renderContent(); });
-
       $('#rnt-btn-add').addEventListener('click', function () { openAddEditRentalModal(null); });
       $('#rnt-btn-export').addEventListener('click', function () { exportRentalsCSV(); });
     }
