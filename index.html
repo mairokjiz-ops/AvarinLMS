@@ -5842,6 +5842,46 @@ body.t27 .rn27-btn:focus-visible, body.t27 .rn27-ib:focus-visible { outline: 2px
   body.t27 .rn27-tile b { font-size: 24px; line-height: 32px; }
 }
   </style>
+  <style id="org-2027">
+/* ══ ผังองค์กร 2027 ════════════════════════════════════════════════ */
+body.t27 .org27 { grid-template-columns: minmax(0, 1fr); }
+body.t27 .org27-tools { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+body.t27 .org27-tools .ls27-search { min-width: 240px; }
+body.t27 .org27-total { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--t-mute); }
+body.t27 .org27-list { display: flex; flex-direction: column; gap: 16px; }
+body.t27 .org27-dept { background: #fff; border: 1px solid var(--t-line); border-radius: 24px; padding: 24px; display: flex; flex-direction: column; align-items: stretch; }
+body.t27 .org27-dept.is-sk { gap: 12px; }
+body.t27 .org27-dept.is-sk .sk { height: 24px; border-radius: 8px; }
+body.t27 .org27-dept.is-sk .sk + .sk { height: 80px; border-radius: 16px; }
+body.t27 .org27-dh { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+body.t27 .org27-dh b { font-size: 20px; line-height: 28px; font-weight: 600; }
+body.t27 .org27-di { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+body.t27 .org27-n { margin-left: auto; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--t-mute); background: var(--t-sunk); padding: 4px 12px; border-radius: 999px; }
+body.t27 .org27-leads { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; }
+body.t27 .org27-lead { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 360px; padding: 16px; border-radius: 16px; background: var(--t-acc-soft); }
+body.t27 .org27-line { width: 2px; height: 24px; background: var(--t-line-strong); margin: 8px auto; border-radius: 2px; }
+body.t27 .org27-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; }
+body.t27 .org27-staff { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; background: var(--t-sunk); transition: background .3s var(--t-ease); }
+body.t27 .org27-staff:hover { background: var(--t-acc-soft); }
+body.t27 .org27-av { width: 40px; height: 40px; flex-shrink: 0; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 600; overflow: hidden; }
+body.t27 .org27-av.is-lg { width: 56px; height: 56px; font-size: 20px; background-color: #fff; }
+body.t27 .org27-av img { width: 100%; height: 100%; object-fit: cover; }
+body.t27 .org27-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+body.t27 .org27-who em { font-style: normal; align-self: flex-start; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--t-acc); background: #fff; padding: 0 8px; border-radius: 999px; margin-bottom: 2px; }
+body.t27 .org27-who b { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--t-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.t27 .org27-lead .org27-who b { font-size: 16px; line-height: 24px; }
+body.t27 .org27-who small { font-size: 12px; line-height: 16px; color: var(--t-mute); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.t27 .org27-br { font-size: 12px; line-height: 16px; color: var(--t-mute); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.t27 .org27-ct { display: flex; gap: 4px; flex-shrink: 0; }
+body.t27 .org27-ct a { width: 32px; height: 32px; border-radius: 999px; background: #fff; color: var(--t-acc); display: flex; align-items: center; justify-content: center; font-size: 14px; text-decoration: none; transition: background .3s var(--t-ease), color .3s var(--t-ease); }
+body.t27 .org27-ct a:hover { background: var(--t-acc); color: #fff; }
+body.t27 .org27-ct a:focus-visible { outline: 2px solid var(--t-acc); outline-offset: 2px; }
+@media (max-width: 760px) {
+  body.t27 .org27-dept { padding: 16px; border-radius: 16px; }
+  body.t27 .org27-tools .ls27-search { flex-basis: 100%; }
+  body.t27 .org27-grid { grid-template-columns: minmax(0, 1fr); }
+}
+  </style>
 </head>
 <body class="t27">
 <div id="app-root"></div>
@@ -11147,6 +11187,7 @@ async function api(req) {
       addBankBtn.onclick = function () { openBankModal(); };
     }
     renderProfileBankAccounts();
+    loadLINEStatus();
 
     $('#pf-form').addEventListener('submit', function (e) {
       e.preventDefault();
@@ -11209,177 +11250,83 @@ async function api(req) {
 
 
   function renderOrganizationChart() {
-    var st = { q: '', department: '' };
-    setPage('<style>'
-      + '.org-dept-section { background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:24px; margin-bottom:30px; box-shadow:0 1px 3px rgba(0,0,0,0.02); }'
-      + '.org-dept-header { font-size:18px; font-weight:800; color:#1e293b; border-bottom:2px solid #f1f5f9; padding-bottom:10px; margin-bottom:20px; display:flex; align-items:center; gap:8px; }'
-      + '.org-tree { display:flex; flex-direction:column; align-items:center; width:100%; }'
-      + '.org-leaders { display:flex; justify-content:center; gap:16px; width:100%; flex-wrap:wrap; }'
-      + '.org-connector { width:2px; height:24px; background:#cbd5e1; margin:8px 0; }'
-      + '.org-staff-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px; width:100%; margin-top:8px; }'
-      + '.org-card { background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:16px; display:flex; flex-direction:column; gap:10px; transition:transform .2s,box-shadow .2s,border-color .2s; position:relative; min-width:0; }'
-      + '.org-card:hover { transform:translateY(-2px); box-shadow:0 10px 25px -5px rgba(0,0,0,0.05); border-color:#cbd5e1; }'
-      + '.leader-card { background:linear-gradient(135deg,#f0fdf4 0%,#ffffff 100%); border:1.5px solid #bbf7d0; max-width:340px; width:100%; }'
-      + '.leader-card:hover { border-color:#86efac; }'
-      + '.org-card-head { display:flex; align-items:center; gap:12px; width:100%; }'
-      + '.org-avatar { width:48px; height:48px; border-radius:50%; background:linear-gradient(135deg,#6366f1,#8b5cf6); color:#fff; font-weight:700; font-size:18px; display:flex; align-items:center; justify-content:center; flex-shrink:0; overflow:hidden; }'
-      + '.org-avatar img { width:100%; height:100%; object-fit:cover; }'
-      + '.org-info { min-width:0; flex:1; }'
-      + '.org-name { font-weight:700; font-size:14.5px; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }'
-      + '.org-title { font-size:11.5px; color:#64748b; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }'
-      + '.org-badge { display:inline-block; font-size:9.5px; font-weight:700; padding:2px 6px; border-radius:4px; margin-top:4px; text-transform:uppercase; }'
-      + '.leader-badge { background:#dcfce7; color:#166534; }'
-      + '.staff-badge { background:#f1f5f9; color:#475569; }'
-      + '.org-contact { border-top:1px dashed #e2e8f0; padding-top:10px; display:flex; flex-direction:column; gap:6px; font-size:12.5px; color:#475569; width:100%; }'
-      + '.org-contact-item { display:flex; align-items:center; gap:8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }'
-      + '.org-contact-item i { color:#64748b; }'
-      + '.org-contact a { color:#2563eb; text-decoration:none; }'
-      + '.org-contact a:hover { text-decoration:underline; }'
-      + '</style>'
-      + '<div class="toolbar">'
-      + '  <div class="search-box"><i class="bi bi-search"></i><input type="text" id="org-q" placeholder="ค้นหาชื่อพนักงาน/ตำแหน่ง/แผนก..."></div>'
-      + '  <select class="select" id="org-dept" style="max-width:200px"><option value="">ทุกแผนก</option>'
-      + DEPARTMENTS.map(function (d) { return '<option value="' + d + '">' + esc(d) + '</option>'; }).join('')
-      + '  </select>'
-      + '</div>'
-      + '<div id="org-chart-list" style="margin-top:16px"></div>');
-
-    function load() {
-      var listDiv = $('#org-chart-list');
-      if (!listDiv) return;
-      listDiv.innerHTML = skBlocks(4, 80);
-      call('user.branch_directory', {}).then(function (r) {
-        var items = r.items || [];
-        var filtered = items.filter(function (u) {
-          if (st.q) {
-            var search = st.q.toLowerCase();
-            var nameOk = (u.full_name || '').toLowerCase().indexOf(search) >= 0;
-            var posOk = (u.position || '').toLowerCase().indexOf(search) >= 0;
-            var deptOk = (u.department || '').toLowerCase().indexOf(search) >= 0;
-            if (!nameOk && !posOk && !deptOk) return false;
-          }
-          if (st.department && u.department !== st.department) return false;
-          return true;
-        });
-
-        // Group by Department
-        var deptsMap = {};
-        DEPARTMENTS.forEach(function (d) { deptsMap[d] = []; });
-        deptsMap['ไม่ระบุแผนก'] = [];
-
-        filtered.forEach(function (u) {
-          var d = u.department || 'ไม่ระบุแผนก';
-          if (!deptsMap[d]) deptsMap[d] = [];
-          deptsMap[d].push(u);
-        });
-
-        var html = '';
-
-        Object.keys(deptsMap).forEach(function (dName) {
-          var uList = deptsMap[dName] || [];
-          if (st.department && dName !== st.department) return;
-          if (uList.length === 0) return;
-
-          // Separate leaders and staff
-          var leaders = [];
-          var staff = [];
-
-          uList.forEach(function (u) {
-            var isLeader = u.role === 'supervisor' || u.role === 'admin' || u.role === 'approver'
-              || (u.position || '').indexOf('หัวหน้า') >= 0
-              || (u.position || '').indexOf('ผู้จัดการ') >= 0
-              || (u.position || '').toLowerCase().indexOf('head') >= 0
-              || (u.position || '').toLowerCase().indexOf('manager') >= 0;
-            if (isLeader) {
-              leaders.push(u);
-            } else {
-              staff.push(u);
-            }
-          });
-
-          // Sort leaders by role priority (admin/approver first, then supervisor)
-          leaders.sort(function (a, b) {
-            var getPriority = function (u) {
-              if (u.role === 'admin') return 1;
-              if (u.role === 'approver') return 2;
-              if (u.role === 'supervisor') return 3;
-              return 4;
-            };
-            return getPriority(a) - getPriority(b);
-          });
-
-          function renderCard(u, isLeader) {
-            var initial = (u.full_name || '?').substring(0, 1).toUpperCase();
-            var avatar = u.avatar ? '<img src="' + esc(u.avatar) + '" referrerpolicy="no-referrer">' : initial;
-            var badgeClass = isLeader ? 'leader-badge' : 'staff-badge';
-            var badgeText = isLeader ? 'หัวหน้าแผนก / ผู้บริหาร' : 'พนักงาน';
-            var cardClass = isLeader ? 'org-card leader-card' : 'org-card staff-card';
-
-            return '<div class="' + cardClass + '">'
-              + '  <div class="org-card-head">'
-              + '    <div class="org-avatar">' + avatar + '</div>'
-              + '    <div class="org-info">'
-              + '      <div class="org-name">' + esc(u.full_name) + '</div>'
-              + '      <div class="org-title">' + esc(u.position || '-') + '</div>'
-              + '      <span class="org-badge ' + badgeClass + '">' + badgeText + '</span>'
-              + '    </div>'
-              + '  </div>'
-              + '  <div class="org-contact">'
-              + '    <div class="org-contact-item"><i class="bi bi-envelope-fill"></i>' + (u.email ? '<a href="mailto:' + esc(u.email) + '">' + esc(u.email) + '</a>' : '-') + '</div>'
-              + '    <div class="org-contact-item"><i class="bi bi-telephone-fill"></i>' + (u.phone ? '<a href="tel:' + esc(u.phone) + '">' + esc(u.phone) + '</a>' : '-') + '</div>'
-              + '    <div class="org-contact-item"><i class="bi bi-building"></i> สาขา: ' + esc(u.branch || '-') + '</div>'
-              + '  </div>'
-              + '</div>';
-          }
-
-          html += '<div class="org-dept-section">'
-            + '  <div class="org-dept-header">'
-            + '    <i class="bi bi-diagram-3-fill" style="color:#024ad8"></i>'
-            + '    <span>' + esc(dName) + '</span>'
-            + '    <span style="font-size:13px;font-weight:500;color:#64748b;margin-left:6px">(' + uList.length + ' คน)</span>'
-            + '  </div>'
-            + '  <div class="org-tree">';
-
-          if (leaders.length > 0) {
-            html += '<div class="org-leaders">'
-              + leaders.map(function (u) { return renderCard(u, true); }).join('')
-              + '</div>';
-          }
-
-          if (leaders.length > 0 && staff.length > 0) {
-            html += '<div class="org-connector"></div>';
-          }
-
-          if (staff.length > 0) {
-            html += '<div class="org-staff-grid">'
-              + staff.map(function (u) { return renderCard(u, false); }).join('')
-              + '</div>';
-          }
-
-          html += '  </div>'
-            + '</div>';
-        });
-
-        if (html === '') {
-          html = '<div class="card" style="text-align:center;padding:40px;color:#94a3b8"><i class="bi bi-people" style="font-size:32px;display:block;margin-bottom:8px"></i>ไม่พบข้อมูลพนักงานในเงื่อนไขการค้นหา</div>';
-        }
-
-        listDiv.innerHTML = html;
-      }).catch(function (e) {
-        listDiv.innerHTML = '<div style="color:#ef4444;text-align:center;padding:20px">' + esc(e.message) + '</div>';
-      });
+    var st = { q: '', dept: '' };
+    var all = null;
+    var TONES = ['blue', 'green', 'amber', 'pink', 'violet', 'sky'];
+    function toneOf(s) { var h = 0; s = String(s || ''); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return TONES[h % TONES.length]; }
+    function isLeader(u) {
+      var p = String(u.position || ''), pl = p.toLowerCase();
+      return u.role === 'supervisor' || u.role === 'admin' || u.role === 'approver' || p.indexOf('หัวหน้า') >= 0 || p.indexOf('ผู้จัดการ') >= 0 || pl.indexOf('head') >= 0 || pl.indexOf('manager') >= 0;
+    }
+    function rank(u) { return u.role === 'admin' ? 1 : u.role === 'approver' ? 2 : u.role === 'supervisor' ? 3 : 4; }
+    function av(u, cls) {
+      var ini = esc(String(u.full_name || '?').charAt(0).toUpperCase());
+      return '<span class="org27-av ' + (cls || '') + ' t-' + toneOf(u.full_name) + '">' + (u.avatar ? '<img src="' + esc(u.avatar) + '" alt="" referrerpolicy="no-referrer">' : ini) + '</span>';
+    }
+    function contact(u) {
+      return '<span class="org27-ct">'
+        + (u.phone ? '<a href="tel:' + esc(u.phone) + '" title="โทร ' + esc(u.phone) + '" aria-label="โทรหา ' + esc(u.full_name) + '"><i class="bi bi-telephone"></i></a>' : '')
+        + (u.email ? '<a href="mailto:' + esc(u.email) + '" title="' + esc(u.email) + '" aria-label="อีเมลถึง ' + esc(u.full_name) + '"><i class="bi bi-envelope"></i></a>' : '')
+        + '</span>';
+    }
+    function leaderCard(u) {
+      return '<article class="org27-lead">' + av(u, 'is-lg')
+        + '<span class="org27-who"><em>หัวหน้า</em><b>' + esc(u.full_name || '-') + '</b><small>' + esc(u.position || '-') + (u.branch ? ' · ' + esc(u.branch) : '') + '</small></span>'
+        + contact(u) + '</article>';
+    }
+    function staffCard(u) {
+      return '<article class="org27-staff">' + av(u)
+        + '<span class="org27-who"><b>' + esc(u.full_name || '-') + '</b><small>' + esc(u.position || '-') + '</small>'
+        + (u.branch ? '<span class="org27-br"><i class="bi bi-shop"></i> ' + esc(u.branch) + '</span>' : '') + '</span>'
+        + contact(u) + '</article>';
     }
 
-    var t;
-    $('#org-q').addEventListener('input', function () {
-      clearTimeout(t);
-      t = setTimeout(function () { st.q = $('#org-q').value; load(); }, 300);
-    });
-    $('#org-dept').addEventListener('change', function () {
-      st.department = $('#org-dept').value;
-      load();
-    });
+    setPage('<div class="ls27 org27">'
+      + '<div class="org27-tools"><label class="ls27-search"><i class="bi bi-search"></i><input type="search" id="org-q" placeholder="ค้นหาชื่อ ตำแหน่ง หรือสาขา" aria-label="ค้นหาพนักงาน"></label>'
+      + '<span class="org27-total" id="org-total"></span></div>'
+      + '<div class="ls27-chips" id="org-chips"></div>'
+      + '<div id="org-chart-list" class="org27-list">' + Array(3).join('<div class="org27-dept is-sk"><span class="sk"></span><span class="sk"></span></div>') + '</div>'
+      + '</div>');
 
+    function groups(list) {
+      var map = {}, order = DEPARTMENTS.concat(['ไม่ระบุแผนก']);
+      list.forEach(function (u) { var d = u.department || 'ไม่ระบุแผนก'; (map[d] = map[d] || []).push(u); if (order.indexOf(d) < 0) order.push(d); });
+      return order.filter(function (d) { return map[d] && map[d].length; }).map(function (d) { return { name: d, users: map[d] }; });
+    }
+
+    function render() {
+      var q = st.q.toLowerCase();
+      var match = all.filter(function (u) { return !q || [u.full_name, u.position, u.department, u.branch].join(' ').toLowerCase().indexOf(q) >= 0; });
+      var gAll = groups(match);
+      $('#org-total').textContent = match.length + ' คน · ' + gAll.length + ' แผนก';
+      $('#org-chips').innerHTML = '<button type="button" data-org-dept=""' + (st.dept ? '' : ' class="is-on"') + '>ทุกแผนก <span>' + match.length + '</span></button>'
+        + gAll.map(function (g) { return '<button type="button" data-org-dept="' + esc(g.name) + '"' + (st.dept === g.name ? ' class="is-on"' : '') + '>' + esc(g.name) + ' <span>' + g.users.length + '</span></button>'; }).join('');
+      $$('#org-chips [data-org-dept]').forEach(function (b) { b.addEventListener('click', function () { st.dept = this.getAttribute('data-org-dept'); render(); }); });
+      var shown = gAll.filter(function (g) { return !st.dept || g.name === st.dept; });
+      if (!shown.length) {
+        $('#org-chart-list').innerHTML = '<div class="d27-empty ls27-empty"><i class="bi bi-people"></i><b>ไม่พบพนักงาน</b><span>ลองค้นหาด้วยคำอื่น หรือเลือก "ทุกแผนก"</span></div>';
+        return;
+      }
+      $('#org-chart-list').innerHTML = shown.map(function (g) {
+        var leads = g.users.filter(isLeader).sort(function (a, b) { return rank(a) - rank(b); });
+        var staff = g.users.filter(function (u) { return !isLeader(u); }).sort(function (a, b) { return String(a.full_name || '').localeCompare(String(b.full_name || ''), 'th'); });
+        return '<section class="org27-dept" aria-label="' + esc(g.name) + '">'
+          + '<header class="org27-dh"><span class="org27-di t-' + toneOf(g.name) + '"><i class="bi bi-diagram-3"></i></span><b>' + esc(g.name) + '</b><span class="org27-n">' + g.users.length + ' คน</span></header>'
+          + (leads.length ? '<div class="org27-leads">' + leads.map(leaderCard).join('') + '</div>' : '')
+          + (leads.length && staff.length ? '<div class="org27-line" aria-hidden="true"></div>' : '')
+          + (staff.length ? '<div class="org27-grid">' + staff.map(staffCard).join('') + '</div>' : '')
+          + '</section>';
+      }).join('');
+    }
+
+    function load() {
+      call('user.branch_directory', {}).then(function (r) { all = r.items || []; render(); }).catch(function (e) {
+        $('#org-chart-list').innerHTML = '<div class="d27-empty ls27-empty"><i class="bi bi-wifi-off"></i><b>โหลดผังองค์กรไม่สำเร็จ</b><span>' + esc(e.message || '') + '</span><button type="button" class="ls27-clear" id="org-retry">ลองอีกครั้ง</button></div>';
+        $('#org-retry').addEventListener('click', load);
+      });
+    }
+    var t;
+    $('#org-q').addEventListener('input', function () { var v = this.value; clearTimeout(t); t = setTimeout(function () { st.q = v; if (all) render(); }, 200); });
     load();
   }
 
@@ -14127,14 +14074,14 @@ async function api(req) {
       $('#cal-month').textContent = _monthLabel(st.month);
       $('#cal-grid').classList.add('is-loading');
       call('calendar.month', st).then(function (r) {
-        if (my !== seq) return;
+        if (my !== seq || !$('#cal-grid')) return;
         $('#cal-grid').classList.remove('is-loading');
         ui.data = r || { days: [] };
         $('#cal-month').textContent = _monthLabel(ui.data.month_key || st.month);
         if (!(ui.data.days || []).some(function (d) { return d.date === ui.sel; })) ui.sel = pickDefault();
         paint();
       }).catch(function (e) {
-        if (my !== seq) return;
+        if (my !== seq || !$('#cal-grid')) return;
         $('#cal-grid').classList.remove('is-loading');
         $('#cal-grid').innerHTML = '<div class="d27-empty ls27-empty cal27-err"><i class="bi bi-wifi-off"></i><b>โหลดปฏิทินไม่สำเร็จ</b><span>' + esc(e.message || '') + '</span><button type="button" class="ls27-clear" id="cal-retry">ลองอีกครั้ง</button></div>';
         $('#cal-retry').addEventListener('click', load);
@@ -17886,13 +17833,13 @@ async function api(req) {
       fetch(COM27_API + '/api/storefront-sales/commission-items?year=' + st.y + '&month=' + st.m)
         .then(function (r) { if (!r.ok) throw new Error('ระบบสต็อกตอบกลับ ' + r.status); return r.json(); })
         .then(function (d) {
-          if (my !== seq) return;
+          if (my !== seq || !$('#com-list')) return;
           $('#com-list').classList.remove('is-loading');
           if (d && d.success === false) throw new Error(d.message || 'ระบบสต็อกส่งข้อมูลไม่สำเร็จ');
           render(d || {});
         })
         .catch(function (e) {
-          if (my !== seq) return;
+          if (my !== seq || !$('#com-list')) return;
           $('#com-list').classList.remove('is-loading');
           $('#com-sum').innerHTML = '';
           $('#com-list').innerHTML = '<div class="d27-empty ls27-empty"><i class="bi bi-wifi-off"></i><b>ดึงข้อมูลจากระบบสต็อกไม่สำเร็จ</b><span>' + esc(e.message || '') + '</span><button type="button" class="ls27-clear" id="com-retry">ลองอีกครั้ง</button></div>';
