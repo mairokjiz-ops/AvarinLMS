@@ -6052,6 +6052,7 @@ async function api(req) {
     '#/users':        { title: 'จัดการผู้ใช้',        sub: 'ผู้ใช้ระบบ ครู บุคลากร',              icon: 'people-fill' },
     '#/pending-users': { title: 'คำขอสมัครสมาชิก', sub: 'รออนุมัติจากผู้ดูแลระบบ', icon: 'person-fill-exclamation' },
     '#/quotas':       { title: 'จัดการสิทธิ์วันลา',  sub: 'เพิ่มลดและดูแลสิทธิ์คงเหลือของพนักงานทุกคน', icon: 'person-gear' },
+    '#/leave-summary': { title: 'สรุปวันลาทุกคน',  sub: 'ตารางวันลาที่ใช้และคงเหลือของพนักงานทุกคน', icon: 'table' },
     '#/settings':     { title: 'ตั้งค่าระบบ',        sub: 'กำหนดลิมิตการลา · ข้อมูลบริษัท',     icon: 'gear-fill' },
     '#/profile':      { title: 'โปรไฟล์ของฉัน',      sub: 'จัดการข้อมูลส่วนตัว',                  icon: 'person-circle' },
     '#/branches':     { title: 'ผังองค์กร',   sub: 'แสดงผังตามแผนก', icon: 'diagram-3' },
@@ -6105,7 +6106,8 @@ async function api(req) {
           { hash: '#/rentals',       icon: 'calendar-range',            label: 'การเช่า-หมดอายุ',    cap: '*', badge: 'rentals_expiring' },
           { hash: '#/users',         icon: 'people-fill',               label: 'จัดการผู้ใช้',       cap: 'user.manage' },
           { hash: '#/pending-users', icon: 'person-fill-exclamation', label: 'คำขอสมัคร', cap: 'user.manage', badge: 'pending' },
-          { hash: '#/quotas',        icon: 'person-gear',               label: 'จัดการสิทธิ์วันลา',  cap: 'setting.manage|leave.adjust_quota' }
+          { hash: '#/quotas',        icon: 'person-gear',               label: 'จัดการสิทธิ์วันลา',  cap: 'setting.manage|leave.adjust_quota' },
+          { hash: '#/leave-summary', icon: 'table',                     label: 'สรุปวันลาทุกคน',    cap: 'setting.manage|leave.adjust_quota' }
         ]
       },
       {
@@ -9342,6 +9344,9 @@ async function api(req) {
   Routes['#/quotas'] = function () {
     renderQuotasManager();
   };
+  Routes['#/leave-summary'] = function () {
+    renderLeaveSummary();
+  };
   Routes['#/branches'] = function () {
     if (!hasCap('user.manage')) { toast('ไม่มีสิทธิ์', 'warning'); location.hash = '#/dashboard'; return; }
     renderOrganizationChart();
@@ -9731,6 +9736,226 @@ async function api(req) {
     });
     $('#qt-dept').addEventListener('change', function () { st.department = $('#qt-dept').value; load(); });
     $('#qt-fy').addEventListener('change', function () { st.fiscal_year = Number($('#qt-fy').value); load(); });
+
+    load();
+  }
+
+  // ── สรุปวันลาทุกคน (admin) ─────────────────────────
+  // ตารางเดียว: ใช้/สิทธิ์/คงเหลือ ของทุกประเภท + รออนุมัติ · เรียงคอลัมน์ได้ · กรองแผนก/สาขา · ส่งออก CSV
+  function renderLeaveSummary() {
+    if (!hasCap('setting.manage|leave.adjust_quota')) { toast('ไม่มีสิทธิ์', 'warning'); location.hash = '#/dashboard'; return; }
+    var curYear = new Date().getFullYear();
+    var TYPES = [
+      { key: 'sick',         label: 'ลาป่วย' },
+      { key: 'personal',     label: 'ลากิจ' },
+      { key: 'annual',       label: 'ลาพักร้อน' },
+      { key: 'compensatory', label: 'หยุดชดเชย' }
+    ];
+    var MAIN = ['sick', 'personal', 'annual']; // นับรวมใน "ใช้รวม" (ไม่รวมหยุดชดเชย เหมือนรายงานภาพรวม)
+    var st = { q: '', department: '', branch: '', fiscal_year: curYear, sort: 'total', dir: -1, users: [] };
+
+    setPage(
+      '<style>'
+      + '.ls-kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:14px 0; }'
+      + '@media(max-width:900px){ .ls-kpis { grid-template-columns:repeat(2,1fr); } }'
+      + '.ls-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; background:#fff; border:1px solid #e8edf3; border-radius:14px; }'
+      + '.ls-table { width:100%; border-collapse:collapse; font-size:13px; min-width:900px; }'
+      + '.ls-table th { position:sticky; top:0; background:#f8fafc; color:#475569; font-weight:700; font-size:12px; padding:10px 10px; text-align:right; border-bottom:1px solid #e2e8f0; white-space:nowrap; cursor:pointer; user-select:none; }'
+      + '.ls-table th:first-child, .ls-table th.ls-left { text-align:left; }'
+      + '.ls-table th:hover { color:#024ad8; }'
+      + '.ls-table th .bi { font-size:10px; margin-left:3px; }'
+      + '.ls-table td { padding:9px 10px; border-bottom:1px solid #f1f5f9; text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }'
+      + '.ls-table td.ls-left { text-align:left; }'
+      + '.ls-table tbody tr:hover { background:#f8faff; }'
+      + '.ls-name { font-weight:700; color:#0f172a; }'
+      + '.ls-sub { font-size:11.5px; color:#64748b; }'
+      + '.ls-cell-used { font-weight:700; }'
+      + '.ls-cell-lim { color:#94a3b8; font-weight:400; }'
+      + '.ls-cell-rem { display:block; font-size:11px; color:#64748b; }'
+      + '.ls-warn .ls-cell-used { color:#d97706; }'
+      + '.ls-over .ls-cell-used { color:#dc2626; }'
+      + '.ls-total { font-weight:800; color:#024ad8; }'
+      + '.ls-pend { display:inline-block; background:#fef3c7; color:#b45309; font-weight:700; font-size:11.5px; padding:2px 8px; border-radius:20px; }'
+      + '.ls-table tfoot td { background:#f8fafc; font-weight:800; border-top:2px solid #e2e8f0; }'
+      + '@media print { .toolbar, .ls-no-print { display:none !important; } .ls-wrap { border:none; overflow:visible; } .ls-table { min-width:0; font-size:11px; } }'
+      + '</style>'
+      + '<div class="toolbar ls-no-print" style="align-items:center;flex-wrap:wrap;gap:10px">'
+      + '  <div class="search-box" style="flex:1;min-width:160px"><i class="bi bi-search"></i><input type="text" id="ls-q" placeholder="ค้นหาชื่อ / ตำแหน่ง..."></div>'
+      + '  <select class="select" id="ls-dept" style="max-width:180px"><option value="">ทุกแผนก</option>'
+      + DEPARTMENTS.map(function (d) { return '<option value="' + esc(d) + '">' + esc(d) + '</option>'; }).join('')
+      + '  </select>'
+      + '  <select class="select" id="ls-branch" style="max-width:160px"><option value="">ทุกสาขา</option>'
+      + BRANCHES.map(function (b) { return '<option value="' + esc(b) + '">' + esc(b) + '</option>'; }).join('')
+      + '  </select>'
+      + '  <select class="select" id="ls-fy" style="max-width:170px">'
+      + [1, 0, -1, -2].map(function (offset) {
+          var y = curYear + offset;
+          var tag = offset === 1 ? ' (ปีหน้า)' : (offset === 0 ? ' (ปีนี้)' : '');
+          return '<option value="' + y + '"' + (offset === 0 ? ' selected' : '') + '>ปี ' + (y + 543) + tag + '</option>';
+        }).join('')
+      + '  </select>'
+      + '  <button class="btn btn-ghost" id="ls-export"><i class="bi bi-file-earmark-spreadsheet"></i> ส่งออก Excel</button>'
+      + '  <button class="btn btn-ghost" onclick="window.print()"><i class="bi bi-printer"></i> พิมพ์</button>'
+      + '</div>'
+      + '<div id="ls-kpis" class="ls-kpis"></div>'
+      + '<div id="ls-body">' + skBlocks(1, 320) + '</div>');
+
+    function statOf(u, k) {
+      var it = (u.quota_stats && u.quota_stats.items && u.quota_stats.items[k]) || {};
+      return { used: Number(it.used || 0), limit: Number(it.limit || 0), remaining: Number(it.remaining || 0) };
+    }
+    function totalUsed(u) {
+      return round2(MAIN.reduce(function (s, k) { return s + statOf(u, k).used; }, 0));
+    }
+    function filtered() {
+      var q = st.q.toLowerCase();
+      return st.users.filter(function (u) {
+        if (q && ((u.full_name || '') + ' ' + (u.position || '')).toLowerCase().indexOf(q) < 0) return false;
+        if (st.department && u.department !== st.department) return false;
+        if (st.branch && u.branch !== st.branch) return false;
+        return true;
+      });
+    }
+    function sortKey(u) {
+      if (st.sort === 'name') return String(u.full_name || '');
+      if (st.sort === 'department') return String(u.department || '');
+      if (st.sort === 'total') return totalUsed(u);
+      if (st.sort === 'pending') return Number(u.pending_days || 0);
+      return statOf(u, st.sort).used;
+    }
+    function sorted(list) {
+      return list.slice().sort(function (a, b) {
+        var x = sortKey(a), y = sortKey(b);
+        var c = (typeof x === 'string') ? x.localeCompare(y, 'th') : (x - y);
+        if (c === 0) c = String(a.full_name || '').localeCompare(String(b.full_name || ''), 'th');
+        return c * st.dir;
+      });
+    }
+
+    function render() {
+      if (!st.loaded || !$('#ls-body')) return; // ยังโหลดไม่เสร็จ / ออกจากหน้าไปแล้ว
+      var list = sorted(filtered());
+      var warnPct = st.warn || 80;
+
+      // KPI
+      var sumUsed = 0, nearOut = 0, pendCount = 0, pendDays = 0;
+      list.forEach(function (u) {
+        sumUsed += totalUsed(u);
+        pendCount += Number(u.pending_count || 0);
+        pendDays += Number(u.pending_days || 0);
+        var hit = MAIN.some(function (k) { var s = statOf(u, k); return s.limit > 0 && s.used * 100 / s.limit >= warnPct; });
+        if (hit) nearOut++;
+      });
+      $('#ls-kpis').innerHTML = ''
+        + statBox('พนักงานที่แสดง', list.length + ' / ' + st.users.length + ' คน', 'people-fill', 'indigo')
+        + statBox('วันลาที่ใช้รวม (ป่วย·กิจ·พักร้อน)', formatDaysHours(round2(sumUsed)), 'calendar-check', 'sky')
+        + statBox('ใช้สิทธิ์ถึง ' + warnPct + '% ขึ้นไป', nearOut + ' คน', 'exclamation-triangle-fill', 'amber')
+        + statBox('รออนุมัติ', pendCount + ' ใบ · ' + formatDaysHours(round2(pendDays)), 'hourglass-split', 'rose');
+
+      if (list.length === 0) {
+        $('#ls-body').innerHTML = '<div class="card">' + emptyState('person-slash', 'ไม่พบพนักงานในเงื่อนไขที่เลือก') + '</div>';
+        return;
+      }
+
+      function th(key, label, left) {
+        var icon = st.sort === key ? (st.dir > 0 ? 'bi-caret-up-fill' : 'bi-caret-down-fill') : 'bi-chevron-expand';
+        return '<th data-sort="' + key + '"' + (left ? ' class="ls-left"' : '') + '>' + label + '<i class="bi ' + icon + '"></i></th>';
+      }
+      function cell(s) {
+        var pct = s.limit > 0 ? s.used * 100 / s.limit : 0;
+        var cls = s.limit > 0 && s.used > s.limit ? 'ls-over' : (pct >= warnPct ? 'ls-warn' : '');
+        return '<td class="' + cls + '"><span class="ls-cell-used">' + formatDaysHours(s.used) + '</span>'
+          + '<span class="ls-cell-lim"> / ' + formatDaysHours(s.limit) + '</span>'
+          + '<span class="ls-cell-rem">เหลือ ' + formatDaysHours(s.remaining) + '</span></td>';
+      }
+
+      var foot = { total: 0, pend: 0 };
+      TYPES.forEach(function (t) { foot[t.key] = 0; });
+      var rows = list.map(function (u) {
+        TYPES.forEach(function (t) { foot[t.key] += statOf(u, t.key).used; });
+        var tot = totalUsed(u);
+        foot.total += tot;
+        foot.pend += Number(u.pending_days || 0);
+        var sub = [u.position, u.branch].filter(Boolean).join(' · ');
+        return '<tr>'
+          + '<td class="ls-left"><div class="ls-name">' + esc(u.full_name || '-') + '</div>' + (sub ? '<div class="ls-sub">' + esc(sub) + '</div>' : '') + '</td>'
+          + '<td class="ls-left">' + esc(u.department || '-') + '</td>'
+          + TYPES.map(function (t) { return cell(statOf(u, t.key)); }).join('')
+          + '<td class="ls-total">' + formatDaysHours(tot) + '</td>'
+          + '<td>' + (u.pending_count ? '<span class="ls-pend">' + u.pending_count + ' ใบ · ' + formatDaysHours(u.pending_days) + '</span>' : '<span style="color:#cbd5e1">-</span>') + '</td>'
+          + '</tr>';
+      }).join('');
+
+      $('#ls-body').innerHTML = '<div class="ls-wrap"><table class="ls-table">'
+        + '<thead><tr>' + th('name', 'ชื่อพนักงาน', true) + th('department', 'แผนก', true)
+        + TYPES.map(function (t) { return th(t.key, t.label + ' <span style="font-weight:400;color:#94a3b8">ใช้/สิทธิ์</span>'); }).join('')
+        + th('total', 'ใช้รวม') + th('pending', 'รออนุมัติ') + '</tr></thead>'
+        + '<tbody>' + rows + '</tbody>'
+        + '<tfoot><tr><td class="ls-left" colspan="2">รวม ' + list.length + ' คน · ปี ' + (st.fiscal_year + 543) + '</td>'
+        + TYPES.map(function (t) { return '<td>' + formatDaysHours(round2(foot[t.key])) + '</td>'; }).join('')
+        + '<td class="ls-total">' + formatDaysHours(round2(foot.total)) + '</td>'
+        + '<td>' + formatDaysHours(round2(foot.pend)) + '</td></tr></tfoot>'
+        + '</table></div>'
+        + '<div class="ls-no-print" style="font-size:12px;color:#94a3b8;margin-top:8px">'
+        + 'นับเฉพาะใบลาที่อนุมัติแล้ว · สีส้ม = ใช้ถึง ' + warnPct + '% ของสิทธิ์ · สีแดง = เกินสิทธิ์ · กดหัวคอลัมน์เพื่อเรียงลำดับ</div>';
+
+      $$('#ls-body th[data-sort]').forEach(function (h) {
+        h.addEventListener('click', function () {
+          var k = h.getAttribute('data-sort');
+          if (st.sort === k) st.dir = -st.dir;
+          else { st.sort = k; st.dir = (k === 'name' || k === 'department') ? 1 : -1; }
+          render();
+        });
+      });
+    }
+
+    function exportCsv() {
+      var list = sorted(filtered());
+      if (!list.length) return toast('ไม่มีข้อมูลให้ส่งออก', 'warning');
+      function q(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
+      var head = ['ชื่อพนักงาน', 'ตำแหน่ง', 'แผนก', 'สาขา'];
+      TYPES.forEach(function (t) { head.push(t.label + ' ใช้', t.label + ' สิทธิ์', t.label + ' คงเหลือ'); });
+      head.push('ใช้รวม (ป่วย+กิจ+พักร้อน)', 'รออนุมัติ (ใบ)', 'รออนุมัติ (วัน)');
+      var lines = [head.map(q).join(',')];
+      list.forEach(function (u) {
+        var row = [q(u.full_name), q(u.position), q(u.department), q(u.branch)];
+        TYPES.forEach(function (t) { var s = statOf(u, t.key); row.push(s.used, s.limit, s.remaining); });
+        row.push(totalUsed(u), Number(u.pending_count || 0), Number(u.pending_days || 0));
+        lines.push(row.join(','));
+      });
+      var blob = new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'leave_summary_' + (st.fiscal_year + 543) + '.csv';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      toast('ส่งออกไฟล์สำเร็จ', 'success');
+    }
+
+    function load() {
+      st.loaded = false;
+      $('#ls-body').innerHTML = skBlocks(1, 320);
+      Spinner.show('กำลังโหลดสรุปวันลา...', { stages: ['อ่านข้อมูลพนักงาน', 'คำนวณวันลา'] });
+      call('leave.all_users_quotas', { fiscal_year: st.fiscal_year }).then(function (r) {
+        Spinner.hide();
+        if (!$('#ls-body')) return;
+        st.users = (r && r.users) || [];
+        st.warn = Number(r && r.warn_threshold) || 80;
+        st.loaded = true;
+        render();
+      }).catch(function (e) { Spinner.hide(); alertError('โหลดข้อมูลไม่สำเร็จ', e.message); });
+    }
+
+    var t;
+    $('#ls-q').addEventListener('input', function () {
+      clearTimeout(t);
+      t = setTimeout(function () { var el = $('#ls-q'); if (!el) return; st.q = el.value.trim(); render(); }, 250);
+    });
+    $('#ls-dept').addEventListener('change', function () { st.department = $('#ls-dept').value; render(); });
+    $('#ls-branch').addEventListener('change', function () { st.branch = $('#ls-branch').value; render(); });
+    $('#ls-fy').addEventListener('change', function () { st.fiscal_year = Number($('#ls-fy').value); load(); });
+    $('#ls-export').addEventListener('click', exportCsv);
 
     load();
   }

@@ -1856,17 +1856,33 @@ function Leaves_all_users_quotas(user, p) {
   var users = DB_readAll(SHEETS.USERS).filter(function (u) {
     return String(u.is_active).toLowerCase() === 'yes';
   });
+  // ใบลาที่ยังรออนุมัติ (ยังไม่ถูกนับใน used) ของปีนั้น — ใช้ในหน้าสรุปวันลาทุกคน
+  var pendingStatuses = [STATUS.PENDING, STATUS.CHECKED, STATUS.REVIEWED];
+  var pendingByUser = {};
+  DB_readAll(SHEETS.LEAVES).forEach(function (r) {
+    if (pendingStatuses.indexOf(r.status) < 0) return;
+    if (Number(r.fiscal_year) !== fy) return;
+    var k = String(r.requester_id);
+    if (!pendingByUser[k]) pendingByUser[k] = { count: 0, days: 0 };
+    pendingByUser[k].count++;
+    pendingByUser[k].days += Number(r.days || 0);
+  });
   var result = users.map(function (u) {
     var stats = _leaveStats_(u.id, fy);
+    var pend = pendingByUser[String(u.id)] || { count: 0, days: 0 };
     return {
       id: u.id,
       full_name: u.full_name,
       department: u.department,
       position: u.position,
+      branch: u.branch || '',
+      avatar: u.avatar || '',
+      pending_count: pend.count,
+      pending_days: cfg_round2_(pend.days),
       quota_stats: stats
     };
   });
-  return { fiscal_year: fy, users: result };
+  return { fiscal_year: fy, warn_threshold: _leaveWarnThreshold_(), users: result };
 }
 
 async function Leaves_adjust_quota(user, p) {
