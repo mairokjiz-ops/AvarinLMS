@@ -7083,18 +7083,28 @@ async function api(req) {
   }
   function wireQuotaYearSwitch(curFy, warn) {
     var cur = Number(curFy) || new Date().getFullYear();
+    var shownFy = cur; // ปีที่การ์ดแสดงอยู่จริง
+    function markActive(y) {
+      $$('.quota-year-btn').forEach(function (x) {
+        x.classList.toggle('active', Number(x.getAttribute('data-quota-fy')) === y);
+      });
+    }
     $$('.quota-year-btn').forEach(function (b) {
       b.addEventListener('click', function () {
         var fy = Number(b.getAttribute('data-quota-fy'));
-        $$('.quota-year-btn').forEach(function (x) {
-          x.classList.toggle('active', Number(x.getAttribute('data-quota-fy')) === fy);
-        });
-        call('leave.my_stats', { fiscal_year: fy }).then(function (s) {
+        markActive(fy);
+        // leave.user_stats (ไม่ส่ง user_id) = สถิติของตัวเอง ใช้ได้ทุกบทบาท — leave.my_stats ต้องมี leave.view_own ซึ่งมีแค่บทบาทพนักงาน
+        call('leave.user_stats', { fiscal_year: fy }).then(function (s) {
+          shownFy = fy;
           var items = (s && s.items) || {};
           var yearLabel = fy === cur ? null : (fy + 543);
           var dk = $('#dash-quota-desktop'); if (dk) dk.innerHTML = desktopStatCardsHtml(items, warn, yearLabel);
           var mb = $('#dash-quota-mobile'); if (mb) mb.innerHTML = highlightKpisHtml(items, warn);
-        }).catch(function (e) { alertError('โหลดสิทธิ์วันลาไม่สำเร็จ', e.message); });
+        }).catch(function (e) {
+          // กลับไปเลือกปีที่การ์ดยังแสดงอยู่ ไม่ให้ปุ่มกับตัวเลขไม่ตรงกัน
+          markActive(shownFy);
+          alertError('โหลดสิทธิ์วันลาไม่สำเร็จ', e.message);
+        });
       });
     });
   }
