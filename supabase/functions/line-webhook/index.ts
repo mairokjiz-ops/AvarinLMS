@@ -4,6 +4,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { S3Client, PutObjectCommand } from "https://esm.sh/@aws-sdk/client-s3@3.515.0"
+import { portal27, quota27, status27, theme27 } from "./flex27.ts"
 
 // === ENVIRONMENT VARIABLES ===
 const DENO_SUPABASE_URL = Deno.env.get('SUPABASE_URL') || '';
@@ -3981,7 +3982,7 @@ async function LINE_replyMessage_(replyToken, messages) {
     },
     payload: JSON.stringify({
       replyToken: replyToken,
-      messages: messages
+      messages: theme27(messages)
     }),
     muteHttpExceptions: true
   };
@@ -4155,161 +4156,17 @@ function _LINE_parseQueryString_(str) {
  * ส่ง Portal Menu ตามระดับของพนักงาน
  */
 function LINE_buildPortalFlexForUser_(user) {
-  var inboxStatuses = _inboxStatusesFor_(user.role);
-  var isManager = inboxStatuses.length > 0;
-  
-  var settings = Settings_get_public_();
-  var orgName = settings.org_name || APP.ORG;
-
-  var bubble = {
-    type: "bubble",
-    size: "mega",
-    header: {
-      type: "box",
-      layout: "vertical",
-      backgroundColor: "#0f172a",
-      paddingAll: "20px",
-      contents: [
-        { type: "text", text: orgName, color: "#38bdf8", size: "xs", weight: "bold" },
-        { type: "text", text: "ระบบจัดการตารางงานและการลา", color: "#ffffff", size: "md", weight: "bold", margin: "xs" }
-      ]
-    },
-    body: {
-      type: "box",
-      layout: "vertical",
-      paddingAll: "20px",
-      spacing: "md",
-      contents: [
-        {
-          type: "box",
-          layout: "horizontal",
-          spacing: "md",
-          contents: [
-            {
-              type: "box",
-              layout: "vertical",
-              width: "48px",
-              height: "48px",
-              cornerRadius: "24px",
-              backgroundColor: "#f1f5f9",
-              justifyContent: "center",
-              contents: [
-                { type: "text", text: "👤", size: "xl", align: "center" }
-              ]
-            },
-            {
-              type: "box",
-              layout: "vertical",
-              justifyContent: "center",
-              contents: [
-                { type: "text", text: user.full_name, weight: "bold", size: "md", color: "#0f172a" },
-                { type: "text", text: user.position + (user.department ? " (" + user.department + ")" : ""), size: "xs", color: "#64748b" }
-              ]
-            }
-          ]
-        },
-        { type: "separator", margin: "md" },
-        {
-          type: "box",
-          layout: "vertical",
-          spacing: "sm",
-          contents: [
-            {
-              type: "button",
-              style: "primary",
-              color: "#4f46e5",
-              height: "sm",
-              action: { type: "postback", label: "📝 ยื่นใบลาใหม่ (พิมพ์โต้ตอบ)", data: "action=submit_leave_start" }
-            },
-            {
-              type: "button",
-              style: "primary",
-              color: "#6366f1",
-              height: "sm",
-              margin: "sm",
-              action: { type: "postback", label: "📊 เช็กสิทธิ์วันลาคงเหลือ", data: "action=check_quota" }
-            },
-            {
-              type: "button",
-              style: "secondary",
-              color: "#f1f5f9",
-              height: "sm",
-              margin: "sm",
-              action: { type: "postback", label: "🔍 ติดตามสถานะใบลาล่าสุด", data: "action=check_status" }
-            },
-            // Conditional button for checking work schedule
-            ...(function() {
-              var targetBranches = ['ราชพฤกษ์', 'ปอโต', 'วิรันด้า', 'พนักงานแทน'];
-              var isSchedulingUser = user && targetBranches.indexOf(user.branch) >= 0;
-              if (isSchedulingUser) {
-                return [{
-                  type: "button",
-                  style: "primary",
-                  color: "#7c3aed",
-                  height: "sm",
-                  margin: "sm",
-                  action: { type: "postback", label: "📅 เช็คตารางงานของฉัน", data: "action=check_schedule" }
-                }];
-              }
-              return [];
-            })(),
-            {
-              type: "button",
-              style: "primary",
-              color: "#0d9488",
-              height: "sm",
-              margin: "sm",
-              action: { type: "postback", label: "💰 เบิกค่าใช้จ่าย", data: "action=expense_start" }
-            },
-            {
-              type: "button",
-              style: "secondary",
-              color: "#f1f5f9",
-              height: "sm",
-              margin: "sm",
-              action: { type: "postback", label: "📋 รายการเบิกของฉัน", data: "action=expense_my_list" }
-            }
-          ]
-        }
-      ]
-    }
-  };
-
-  // หากเป็นผู้บริหาร/HR ให้มีปุ่มเข้าดูงานรออนุมัติเพิ่มเติม
-  if (isManager) {
-    bubble.body.contents[2].contents.push({
-      type: "button",
-      style: "primary",
-      color: "#10b981",
-      height: "sm",
-      margin: "sm",
-      action: { type: "postback", label: "📥 พิจารณาใบลาค้างอนุมัติ", data: "action=pending_leaves" }
-    });
-    bubble.body.contents[2].contents.push({
-      type: "button",
-      style: "primary",
-      color: "#0f172a",
-      height: "sm",
-      margin: "sm",
-      action: { type: "postback", label: "📥 พิจารณาค่าใช้จ่ายค้าง", data: "action=expense_pending" }
-    });
-  }
-
-  // ปุ่มเข้าเว็บไซต์ตรงๆ
-  var webUrl = LINE_getWebhookUrl();
-  bubble.body.contents[2].contents.push({
-    type: "button",
-    style: "link",
-    height: "sm",
-    margin: "sm",
-    action: { type: "uri", label: "🌐 เปิดระบบเว็บพอร์ทัล", uri: webUrl }
+  // ดีไซน์ 2027 (flex27.ts): เมนูเป็นการ์ดแบ่งหมวด พร้อมเมนูใหม่ที่เปิดในเว็บ
+  var isManager = _inboxStatusesFor_(user.role).length > 0;
+  var targetBranches = ['ราชพฤกษ์', 'ปอโต', 'วิรันด้า', 'พนักงานแทน'];
+  return portal27({
+    firstName: String(user.full_name || user.username || '').split(' ')[0],
+    subtitle: [user.position, user.department].filter(Boolean).join(' · '),
+    webUrl: LINE_getWebhookUrl(),
+    isManager: isManager,
+    canSchedule: !!(user && targetBranches.indexOf(user.branch) >= 0),
+    can: function (caps) { return String(caps).split('|').some(function (c) { return hasCap_(user.role, c); }); }
   });
-
-  return {
-    type: "flex",
-    altText: "เมนูหลักระบบจัดการตารางงานและการลา",
-    contents: bubble
-  };
 }
 
 /**
@@ -4452,118 +4309,12 @@ function LINE_buildConnectSuccessFlex_(user) {
  * Flex Message แสดงสิทธิ์วันลาคงเหลือ
  */
 function LINE_buildLeaveQuotaFlex_(user) {
-  var currentFy = cfg_fiscalYear_(cfg_now_());
-  var stats = _leaveStats_(user.id, currentFy);
-  
-  var rows = [];
-  Object.keys(stats.items).forEach(function (key) {
+  var stats = _leaveStats_(user.id, cfg_fiscalYear_(cfg_now_()));
+  var items = Object.keys(stats.items).map(function (key) {
     var s = stats.items[key];
-    var typeLabel = LEAVE_TYPE_LABEL[key] || key;
-    
-    // เลือกสีและไอคอนตามประเภท
-    var icon = "📝";
-    var color = "#3b82f6";
-    if (key === 'sick') { icon = "🤢"; color = "#ef4444"; }
-    else if (key === 'personal') { icon = "💼"; color = "#f59e0b"; }
-    else if (key === 'annual') { icon = "🏖️"; color = "#10b981"; }
-    else if (key === 'compensatory') { icon = "⏳"; color = "#3b82f6"; }
-    else if (key === 'work_offday') { icon = "💪"; color = "#0284c7"; }
-
-    rows.push({
-      type: "box",
-      layout: "vertical",
-      spacing: "xs",
-      margin: "md",
-      contents: [
-        {
-          type: "box",
-          layout: "horizontal",
-          contents: [
-            { type: "text", text: icon + " " + typeLabel, weight: "bold", size: "sm", color: "#1e293b" },
-            { type: "text", text: s.remaining + " / " + s.limit + " วัน", align: "end", size: "sm", weight: "bold", color: color }
-          ]
-        },
-        {
-          type: "box",
-          layout: "vertical",
-          backgroundColor: "#e2e8f0",
-          height: "8px",
-          cornerRadius: "4px",
-          margin: "sm",
-          contents: [
-            {
-              type: "box",
-              layout: "vertical",
-              backgroundColor: color,
-              width: Math.max(1, Math.min(100, s.percent)) + "%",
-              height: "100%",
-              cornerRadius: "4px",
-              contents: []
-            }
-          ]
-        },
-        {
-          type: "text",
-          text: "ใช้ไปแล้ว " + s.used + " วัน (" + s.percent + "%) คงเหลือ " + s.remaining + " วัน",
-          size: "xxs",
-          color: "#94a3b8",
-          align: "end"
-        }
-      ]
-    });
+    return { key: key, label: LEAVE_TYPE_LABEL[key] || key, used: s.used, limit: s.limit, remaining: s.remaining, percent: s.percent };
   });
-
-  var bubble = {
-    type: "bubble",
-    size: "mega",
-    header: {
-      type: "box",
-      layout: "vertical",
-      backgroundColor: "#1e1b4b",
-      paddingAll: "20px",
-      contents: [
-        { type: "text", text: "LEAVE QUOTA SUMMARY", color: "#818cf8", size: "xs", weight: "bold" },
-        { type: "text", text: "สิทธิ์วันลาคงเหลือ ปี พ.ศ. " + stats.fiscal_year_be, color: "#ffffff", size: "md", weight: "bold", margin: "xs" }
-      ]
-    },
-    body: {
-      type: "box",
-      layout: "vertical",
-      paddingAll: "20px",
-      spacing: "md",
-      contents: [
-        { type: "text", text: "ยอดสรุปประวัติการใช้งานจริงสะสมในปีงบประมาณนี้:", size: "xs", color: "#64748b" },
-        {
-          type: "box",
-          layout: "vertical",
-          spacing: "md",
-          contents: rows
-        },
-        { type: "separator", margin: "lg" },
-        {
-          type: "box",
-          layout: "horizontal",
-          spacing: "sm",
-          margin: "md",
-          contents: [
-            {
-              type: "button",
-              style: "secondary",
-              color: "#f1f5f9",
-              height: "sm",
-              action: { type: "postback", label: "⬅️ กลับเมนูหลัก", data: "action=portal" }
-            }
-          ]
-        }
-      ]
-    }
-  };
-
-  return {
-    type: "flex",
-    altText: "สิทธิ์วันลาคงเหลือของคุณ",
-    contents: bubble
-  };
+  return quota27(stats.fiscal_year_be, items);
 }
 
 /**
@@ -4601,123 +4352,14 @@ function LINE_buildLeaveStatusFlex_(user, lv) {
     ? (lv.hours || '-') + ' ชั่วโมง'
     : (lv.days  || '-') + ' วัน';
 
-  // รายการบันทึกสถานะตามขั้นตอน
-  var detailsRows = [
-    { label: "เลขที่ใบลา", val: lv.leave_no || "-" },
-    { label: "ประเภทการลา", val: typeLabel },
-    { label: "วันที่ขอลา", val: dateRange },
-    { label: "จำนวนที่ลา", val: durationText },
-    { label: "เหตุผลการลา", val: lv.reason || "-" }
-  ];
-
-  var detailsContent = detailsRows.map(function (row) {
-    return {
-      type: "box",
-      layout: "horizontal",
-      margin: "xs",
-      contents: [
-        { type: "text", text: row.label, size: "xs", color: "#64748b", flex: 3 },
-        { type: "text", text: row.val, size: "xs", color: "#1e293b", flex: 5, wrap: true }
-      ]
-    };
+  var comments = [];
+  if (lv.checker_comment) comments.push({ who: 'ผู้ตรวจสอบ', text: lv.checker_comment });
+  if (lv.supervisor_comment) comments.push({ who: 'หัวหน้า', text: lv.supervisor_comment });
+  if (lv.approver_comment) comments.push({ who: 'ฝ่ายบุคคล', text: lv.approver_comment });
+  return status27({
+    leaveNo: lv.leave_no || '-', typeLabel: typeLabel, dateRange: dateRange, duration: durationText,
+    reason: lv.reason || '-', statusLabel: statusLabel, tone: tone, comments: comments
   });
-
-  // ส่วนแสดงความคิดเห็นผู้อนุมัติ/ตรวจ
-  var feedbackList = [];
-  if (lv.checker_comment) {
-    feedbackList.push({ type: "text", text: "💬 ตรวจสอบ: " + lv.checker_comment, size: "xxs", color: "#475569", wrap: true, margin: "xs" });
-  }
-  if (lv.supervisor_comment) {
-    feedbackList.push({ type: "text", text: "💬 ความเห็นหัวหน้า: " + lv.supervisor_comment, size: "xxs", color: "#475569", wrap: true, margin: "xs" });
-  }
-  if (lv.approver_comment) {
-    feedbackList.push({ type: "text", text: "💬 ความเห็นฝ่ายบุคคล: " + lv.approver_comment, size: "xxs", color: "#475569", wrap: true, margin: "xs" });
-  }
-
-  var bodyContents = [
-    {
-      type: "box",
-      layout: "horizontal",
-      contents: [
-        { type: "text", text: "สถานะปัจจุบัน", size: "sm", color: "#334155", gravity: "center", weight: "bold" },
-        {
-          type: "box",
-          layout: "vertical",
-          backgroundColor: statusColor + "1a", // transparency 10%
-          paddingTop: "4px",
-          paddingBottom: "4px",
-          paddingStart: "12px",
-          paddingEnd: "12px",
-          cornerRadius: "12px",
-          contents: [
-            { type: "text", text: statusLabel, color: statusColor, size: "xs", weight: "bold", align: "center" }
-          ]
-        }
-      ]
-    },
-    { type: "separator", margin: "md" },
-    {
-      type: "box",
-      layout: "vertical",
-      margin: "md",
-      spacing: "xs",
-      contents: detailsContent
-    }
-  ];
-
-  if (feedbackList.length > 0) {
-    bodyContents.push({ type: "separator", margin: "md" });
-    bodyContents.push({
-      type: "box",
-      layout: "vertical",
-      margin: "md",
-      contents: [
-        { type: "text", text: "บันทึกความเห็น:", size: "xs", color: "#94a3b8", weight: "bold" }
-      ].concat(feedbackList)
-    });
-  }
-
-  var bubble = {
-    type: "bubble",
-    size: "mega",
-    header: {
-      type: "box",
-      layout: "vertical",
-      backgroundColor: "#0f172a",
-      paddingAll: "20px",
-      contents: [
-        { type: "text", text: "LATEST LEAVE STATUS", color: "#64748b", size: "xs", weight: "bold" },
-        { type: "text", text: "ติดตามสถานะใบลาล่าสุด", color: "#ffffff", size: "md", weight: "bold", margin: "xs" }
-      ]
-    },
-    body: {
-      type: "box",
-      layout: "vertical",
-      paddingAll: "20px",
-      contents: bodyContents
-    },
-    footer: {
-      type: "box",
-      layout: "horizontal",
-      spacing: "sm",
-      paddingAll: "15px",
-      contents: [
-        {
-          type: "button",
-          style: "secondary",
-          color: "#f1f5f9",
-          height: "sm",
-          action: { type: "postback", label: "⬅️ กลับเมนูหลัก", data: "action=portal" }
-        }
-      ]
-    }
-  };
-
-  return {
-    type: "flex",
-    altText: "สถานะใบลาล่าสุดของคุณคือ: " + statusLabel,
-    contents: bubble
-  };
 }
 
 /**
