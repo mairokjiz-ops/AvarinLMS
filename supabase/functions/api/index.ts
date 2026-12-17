@@ -1907,7 +1907,9 @@ function Leaves_preview(user, p) {
   var duration = cfg_leaveDuration_(data);
   if (duration.error) return { error: duration.error };
   var days = duration.days;
-  var stats = _leaveStats_(user.id, cfg_fiscalYear_(cfg_now_()));
+  // ใช้ปีของวันที่เริ่มลา (เหมือน Leaves_create) — ลาล่วงหน้าข้ามปีต้องเทียบกับโควตาของปีนั้น ไม่ใช่ปีปัจจุบัน
+  var previewStart = duration.start_date || data.start_date;
+  var stats = _leaveStats_(user.id, cfg_fiscalYear_(previewStart ? new Date(previewStart) : cfg_now_()));
   var s = stats.items[type] || { used: 0, limit: 0, remaining: 0 };
   var afterUsed = s.used + days;
   var afterRemaining = Math.max(0, s.limit - afterUsed);
