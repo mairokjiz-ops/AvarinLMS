@@ -4823,6 +4823,10 @@ body.t27 .hl-card .t27-ring-label { font-size: 10px; }
   </style>
 
   <style id="brand-2027">
+/* กันจอกระพิบ: หน้าเดิมวาดใหม่ไม่ต้องจางเข้าอีก และไม่ต้องมีกรอบโฟกัสรอบพื้นที่เนื้อหา */
+body.t27 #page.t27-still > * { animation: none !important; }
+body.t27 #page { transition: none; }
+body.t27 #page:focus, body.t27 #page:focus-visible { outline: none; }
 /* ══ แบรนด์ Avarin: โลโก้ + แถบสามสี ═════════════════════════════ */
 body.t27 .t27-ribbon { display: flex; gap: 4px; height: 4px; }
 body.t27 .t27-ribbon i { flex: 1; border-radius: 999px; }
@@ -8056,7 +8060,7 @@ async function api(req) {
   // stock-bills and avatar-upload code threw "ReferenceError: X is not defined".
   var Store = LMS.Store, sidebarNavHtml = LMS.sidebarNavHtml, dataURLtoBlob = LMS.dataURLtoBlob;
   function page() { return $('#page'); }
-  function setPage(html) { var p = page(); if (p) p.innerHTML = html; }
+  function setPage(html) { var p = page(); if (!p) return; var k = String(location.hash || '').split('?')[0]; p.classList.toggle('t27-still', k === setPage._k); setPage._k = k; p.innerHTML = html; }
   function skBlocks(n, h) {
     h = h || 80;
     var out = '';
